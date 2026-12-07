@@ -3,6 +3,8 @@ pragma solidity 0.8.30;
 
 import {ERC721} from "@openzeppelin/contracts/token/ERC721/ERC721.sol";
 
+import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
+
 /// @notice A classroom batch of six fictional, pre-inspected physical item IDs.
 /// Each deployment is one event. No money, shipping addresses or real orders.
 contract BiasLoop is ERC721 {
@@ -83,13 +85,30 @@ contract BiasLoop is ERC721 {
     }
 
     function consent(uint256[] calldata items, uint64[] calldata versions, uint64 deadline) external {
+        _record(items, versions, deadline, msg.sender);
+    }
+
+    function consentBySig(uint256[] calldata items, uint64[] calldata versions, uint64 deadline, bytes calldata sig) public {
+        bytes32 key = proposalKey(items, versions, deadline);
+        bytes32 domain = keccak256(abi.encode(
+            keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"),
+            keccak256("BiasLoop"), keccak256("1"), block.chainid, address(this)
+        ));
+        bytes32 message = keccak256(abi.encode(keccak256("ApproveSwap(bytes32 proposal)"), key));
+        _record(items, versions, deadline, ECDSA.recover(
+            keccak256(abi.encodePacked(hex"1901", domain, message)), sig
+        ));
+    }
+
+    function _record(uint256[] calldata items, uint64[] calldata versions, uint64 deadline, address signer) private {
         address[] memory holders = _owners(items, versions, deadline);
         bool member;
-        for (uint256 i; i < holders.length; ++i) if (holders[i] == msg.sender) member = true;
+        for (uint256 i; i < holders.length; ++i) if (holders[i] == signer) member = true;
         require(member, "holder only");
         bytes32 key = proposalKey(items, versions, deadline);
-        approvedLoop[key][msg.sender] = true;
-        emit Consented(key, msg.sender);
+        require(!approvedLoop[key][signer], "already approved");
+        approvedLoop[key][signer] = true;
+        emit Consented(key, signer);
     }
 
     function withdraw(uint256 item) external {
@@ -98,7 +117,13 @@ contract BiasLoop is ERC721 {
         emit Withdrawn(item, msg.sender);
     }
 
-    function settle(uint256[] calldata items, uint64[] calldata versions, uint64 deadline) external {
+    function settleSigned(uint256[] calldata items, uint64[] calldata versions, uint64 deadline, bytes[] calldata signatures) external {
+        require(signatures.length == items.length && (items.length == 2 || items.length == 3), "signature count");
+        for (uint256 i; i < items.length; ++i) consentBySig(items, versions, deadline, signatures[i]);
+        settle(items, versions, deadline);
+    }
+
+    function settle(uint256[] calldata items, uint64[] calldata versions, uint64 deadline) public {
         address[] memory holders = _owners(items, versions, deadline);
         bytes32 key = proposalKey(items, versions, deadline);
         uint256 n = items.length;

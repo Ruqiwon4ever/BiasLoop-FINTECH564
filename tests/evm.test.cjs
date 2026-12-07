@@ -71,3 +71,29 @@ test('edition-bound member batch enforces its warehouse cutoff while preserving 
     await assert.rejects(c.connect(fans[0]).claim.staticCall(2));assert.equal(await c.status(2),3n);
   }finally{await rpc.disconnect();}
 });
+
+test('three typed approvals settle through the relayer and the rejected transaction has a mined receipt',async()=>{
+  const rpc=ganache.provider({logging:{quiet:true},chain:{hardfork:'shanghai',chainId:84532}});
+  try{
+    const provider=new ethers.BrowserProvider(rpc);provider.pollingInterval=100;
+    const [relay,...signers]=await provider.listAccounts();
+    const c=await new ethers.ContractFactory(artifact.abi,artifact.bytecode,relay).deploy();await c.waitForDeployment();
+    const owners=await Promise.all(signers.slice(0,3).map(w=>w.getAddress()));
+    await (await c.openMemberBatch(owners,['one','two','three'])).wait();
+    const args=[[1,2,3],[1,1,1],(await provider.getBlock('latest')).timestamp+86000];
+    const getOwners=()=>Promise.all(args[0].map(id=>c.ownerOf(id)));
+    const rejected=await c.settle(...args,{gasLimit:350000});
+    await assert.rejects(rejected.wait(),e=>e.receipt.status===0&&e.receipt.hash===rejected.hash);
+    assert.deepEqual(await getOwners(),owners);
+    const domain={name:'BiasLoop',version:'1',chainId:84532,verifyingContract:await c.getAddress()};
+    const types={ApproveSwap:[{name:'proposal',type:'bytes32'}]},value={proposal:await c.proposalKey(...args)};
+    const sign=(owner,d)=>rpc.request({method:'eth_signTypedData_v4',params:[owner,ethers.TypedDataEncoder.getPayload(d,types,value)]});
+    await assert.rejects(c.consentBySig.staticCall(...args,await sign(owners[0],{...domain,chainId:1337})));
+    const signatures=await Promise.all(owners.map(owner=>sign(owner,domain)));
+    await assert.rejects(c.settleSigned.staticCall(...args,[signatures[0],signatures[0],signatures[2]]));
+    const receipt=await (await c.settleSigned(...args,signatures)).wait();
+    assert.equal(receipt.status,1);assert.deepEqual(await getOwners(),[owners[2],owners[0],owners[1]]);
+    assert.ok(receipt.logs.some(log=>{const e=c.interface.parseLog(log);return e.name==='Settled'&&e.args[1].length===3;}));
+    await assert.rejects(c.settleSigned.staticCall(...args,signatures));
+  }finally{await rpc.disconnect();}
+});

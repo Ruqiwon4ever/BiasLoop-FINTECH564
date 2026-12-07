@@ -13,7 +13,7 @@ The deployment runs the model, archive and Solidity/EVM integration tests. The b
 1. In **Card catalog**, choose a group or search for **S07**. Open NaKyoung’s member page, choose an album item, and open its full preview. The issued item offers **Review exchange claim**; the other references can be saved to the current collector’s owned or wanted list. For a direct route, open **Exchange** and click **Choose wanted card** to select an edition. With the default wishes, compare **Pairs only** (2 of 6) and **Pairs + triples** (5 of 6).
 2. Review the three-person loop. Choose Ari, Bo, and Cam in the role selector, approving once as each. Settle the loop. Claim #002 now belongs to Ari, #003 to Bo and #001 to Cam.
 3. Open **MY BOX** as Ari and claim #002. Select **Warehouse** to dispatch it. The original holder can no longer claim it.
-4. To test a failure, reset under **Network & receipts**. Approve a proposal, withdraw as one of its holders, and review the inventory. No card moves. Change a wish to see the matcher recompute.
+4. To test a failure, use **Exchange → Test contract protections**. The isolated batch records a rejected transaction and the owners before and after. Change a wish to see the matcher recompute.
 
 ## Local development
 
@@ -36,7 +36,7 @@ npm run test:evm
 npm start
 ```
 
-The build compiles contracts/BiasLoop.sol with Solidity 0.8.30 and OpenZeppelin ERC-721. It writes the ABI, deployment bytecode, runtime, ethers and browser Ganache bundle to dist. Use **Network & receipts → Start browser EVM** to deploy the contract and six claims to a fresh, isolated Ethereum-compatible chain. Wallet roles can be switched in this classroom mode. Its receipts are temporary. Refreshing opens the local walkthrough again.
+The build compiles contracts/BiasLoop.sol with Solidity 0.8.30 and OpenZeppelin ERC-721. It writes the ABI, deployment bytecode, runtime, ethers and browser Ganache bundle to dist. Use **Network & receipts → Start browser EVM** to deploy the contract and six claims to a fresh, isolated Ethereum-compatible chain. Wallet roles can be switched in this classroom mode. Its receipts are temporary. Refreshing starts a fresh browser EVM automatically.
 
 ## Public deployment
 
@@ -66,3 +66,12 @@ Open a member’s card and choose **Try a 3-way swap with this edition**. The br
 Each new batch enforces a 48-hour exchange window starting at issuance. Each proposal is valid for at most one hour in the UI and ends no later than batch cutoff. A holder may redeem after cutoff. A redemption locks an item immediately. Physical inspection, condition, delivery and after-sales evidence remain warehouse responsibilities.
 
 **Check settlement eligibility** is a read-only EVM call in contract modes. The activity panel distinguishes a failed check, a declined wallet action, a mined revert and a confirmed transaction. The MY BOX receipt list covers the selected role’s actions observed in this session. Browser EVM receipts and addresses are private to that temporary chain. BaseScan links appear only for a loaded Base Sepolia contract or actual public transaction hash. The previous six-claim contract runtime can still be attached and its original proposal deadlines remain in force.
+
+
+## Classroom walkthrough and public proof
+
+Opening MY BOX starts a fresh browser Ethereum chain and issues six sample claims. Select Ari, Bo and Cam in turn and compare the exact editions before approving. Each holder signs EIP-712 typed data and the browser relayer submits it to Solidity. After all three approve, settle once and inspect the before/after owners. Exchange runs withdrawal, locked-card and duplicate-redemption checks on a separate chain. Local transaction hashes can be inspected inside the application. The shipping demo encrypts a fictional destination in IndexedDB. No address is sent to a warehouse or written to the contract.
+
+Network & receipts also supports public proofs on Base Sepolia (84532). A funded test wallet confirms four transactions: deployment, sample issuance, a rejected settlement without approvals, and settlement with three signatures. The three public-demo holders are disposable classroom signers. Network verifies the deployed bytecode, transaction destinations, receipt statuses, failed method and the three-item Settled event before offering a shareable link. Published evidence can be set in public/base-proof.json as [contractAddress, successfulTransactionHash, failedTransactionHash]. Existing deployments without relayed signatures remain attachable with direct consent.
+
+The proposed revenue is $1.50 per successful participant and optional $100 event sponsorship for sold-out fulfillment or group orders. At 50 three-way exchanges and assumed variable cost of $1.70 per exchange, a sponsored event contributes $240 toward $650 fixed costs. Payment collection, public paymasters, passkeys and paid USDC top-ups are future features.

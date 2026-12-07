@@ -27,7 +27,8 @@
     async function attach(address){
       const code=await provider.getCode(address);
       const oldRuntime=ethers.sha256(code)==='0xc27b210158d54bb4890baa7714939b99ec63ec09f10b9c3d4730817010aaa7e7';
-      if(!oldRuntime && code.toLowerCase()!==artifact.runtime.toLowerCase())throw Error('No matching BiasLoop contract at this address.');
+      const priorBatch=ethers.sha256(code)==='0xa93321dc8c0fa4100552ae1965c78448ed0a8ea7192aaf4fb66984cef56ab371';
+      if(!oldRuntime && !priorBatch && code.toLowerCase()!==artifact.runtime.toLowerCase())throw Error('No matching BiasLoop contract at this address.');
       const next=new ethers.Contract(address,artifact.abi,actor);
       const [admin,opened]=await Promise.all([next.issuer(),next.opened()]);
       const n=opened?(oldRuntime?6:Number(await next.batchSize())):0;
@@ -74,12 +75,22 @@
       const flags=await Promise.all(holders.map(i=>contract.approvedLoop(k,origin[i])));
       return holders.filter((_,i)=>flags[i]);
     }
-    async function send(action,role,arg){
+    async function send(action,role,arg,mineRejection=false){
       if(mode==='base' && BigInt(await raw.request({method:'eth_chainId'}))!==84532n) throw Error('Reconnect to Base Sepolia.');
       let signer=actor;
       if(mode==='evm') signer=await provider.getSigner(role===6?issuer:origin[role]);
       const api=contract.connect(signer);
-      const tx=['settle','consent'].includes(action)?await api[action](arg.ids,arg.versions,arg.deadline):await api[action](arg);
+      if(action==='consent' && mode==='evm'){
+        const args=[arg.ids,arg.versions,arg.deadline];
+        const domain={name:'BiasLoop',version:'1',chainId:1337,verifyingContract:loadedAddress};
+        const types={ApproveSwap:[{name:'proposal',type:'bytes32'}]};
+        const value={proposal:await contract.proposalKey(...args)};
+        const payload=ethers.TypedDataEncoder.getPayload(domain,types,value);
+        const signature=await raw.request({method:'eth_signTypedData_v4',params:[origin[role],payload]});
+        return (await (await contract.connect(actor).consentBySig(...args,signature)).wait()).hash;
+      }
+      const options=mineRejection && mode==='evm'?{gasLimit:700000}:{};
+      const tx=['settle','consent'].includes(action)?await api[action](arg.ids,arg.versions,arg.deadline,options):await api[action](arg,options);
       return (await tx.wait()).hash;
     }
     async function checkSettlement(proposal){

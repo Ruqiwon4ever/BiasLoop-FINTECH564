@@ -38,7 +38,7 @@
   }
   const key=p=>JSON.stringify([p.ids,p.versions,p.deadline]);
   function proposal(cards,ids,time=now(),cutoff=Infinity) {
-    return {ids:[...ids],versions:ids.map(id=>cards.find(c=>c.id===id).rev),deadline:Math.min(time+3600,cutoff)};
+    return {ids:[...ids],versions:ids.map(id=>cards.find(c=>c.id===id).rev),deadline:Math.min(time+86400-10,cutoff)};
   }
   function current(cards,p,time=now()) {
     if(!p || !Array.isArray(p.ids) || ![2,3].includes(p.ids.length) || !Array.isArray(p.versions) ||

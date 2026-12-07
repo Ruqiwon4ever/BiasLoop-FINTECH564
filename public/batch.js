@@ -21,7 +21,7 @@ const Batch=(()=>{
     const raw=c.variant||'',item=types.find(x=>x[1].test(raw))?.[0]||'Item type unlisted';
     const benefit=benefits.find(x=>x[1].test(raw))?.[0]||c.kind;
     const shop=shops.find(x=>x[1].test(raw))?.[0]||'Channel unlisted';
-    const version=raw.match(/\b(?:japan [a-z]|[a-z]|planet|photobook|binder|pattern|yg tag|wallflower|loved ive|standard|neptune|digipack|platform|keyring|nfc|limited|compact|zine) (?:version|ver\.)/i)?.[0];
+    const version=raw.match(/\b(?:are you alive|japan [a-z]|[a-z]|planet|photobook|binder|pattern|yg tag|wallflower|loved ive|standard|neptune|digipack|platform|keyring|nfc|limited|compact|zine) (?:version|ver\.)/i)?.[0];
     const round=raw.match(/\bround\s+\d+\b/i)?.[0];
     return {item,benefit,shop,edition:[version,round].filter(Boolean).join(' · ')||'Version unlisted'};
   }
@@ -66,7 +66,7 @@ const Batch=(()=>{
   }
   function memberIntro(m){
     const issued=m.cards.filter(c=>swappable(c.id)).length;
-    return '<div class="member-batch"><div><p class="eyebrow">'+(issued?'Active event batch':'Catalog & wishlist')+'</p><h3>'+ (issued?issued+' swappable edition'+(issued===1?'':'s')+' in this batch':'Try the warehouse swap')+'</h3><p>'+(issued?'Inspect a stored claim to choose an exact edition.':'Launch a private three-collector batch on the browser EVM and review every transfer before signing.')+'</p></div><div class="actions">'+(issued?'<button class="primary" data-live-ref="'+m.cards.find(c=>swappable(c.id)).id+'">Review a swappable claim</button>':demoButton(seed(m)))+'</div></div>';
+    return '<div class="member-batch"><div><p class="eyebrow">'+(issued?'Active event batch':'Catalog preview · wishlist only')+'</p><h3>'+ (issued?issued+' swappable edition'+(issued===1?'':'s')+' in this batch':'Try the warehouse swap')+'</h3><p>'+(issued?'Inspect a stored claim to choose an exact edition.':'No open warehouse claims for these editions here. Visit the tripleS pool or start a fresh edition-specific rehearsal.')+'</p></div><div class="actions">'+(issued?'<button class="primary" data-live-ref="'+m.cards.find(c=>swappable(c.id)).id+'">Review a swappable claim</button>':demoButton(seed(m))+'<button data-active-tour>Open tripleS tour swap pool →</button>')+'</div></div>';
   }
   function detailActions(c){
     const [status]=badge(c.id),enabled=availableCard(c);
@@ -112,12 +112,12 @@ const Batch=(()=>{
   function loopSummary(items){
     const flow=[items[0],...items.slice(1).reverse()],names=flow.map(c=>M.aliases[c.owner]),path=names.concat(names[0]).join(' → '),n=items.length;
     const svg=n===3?'<svg class="loop-map" viewBox="0 0 260 105" role="img" aria-label="'+h(path)+'"><path d="M145 16 L208 66 M202 82 L61 82 M53 64 L111 18" stroke="currentColor" stroke-width="2" fill="none"/><path d="m207 56 2 12-12-2 M72 87l-13-5 13-5 M101 20l12-2-3 12" fill="none" stroke="currentColor" stroke-width="2"/>'+[[130,16],[229,87],[32,87]].map(([x,y],i)=>'<text x="'+x+'" y="'+y+'" text-anchor="middle">'+h(names[i])+'</text>').join('')+'</svg>':'';
-    return '<div class="loop-summary">'+svg+'<div><small>Direction of card transfers</small><b>'+h(path)+'</b><p><strong>Atomic swap:</strong> '+(mode==='local'?'Simulated here. ':'')+'All '+n+' transfers settle in one transaction, or no cards move.</p>'+progress(n)+'</div></div>';
+    return '<div class="loop-summary">'+(n===3?Desk.triangle(flow,path):svg)+'<div><small>Direction of card transfers</small><b>'+h(path)+'</b><p><strong>Atomic swap:</strong> '+(mode==='local'?'Simulated here. ':'')+'All '+n+' transfers settle in one transaction, or no cards move.</p>'+progress(n)+'</div></div>';
   }
   function receiptHTML(r){
     const hash=/^0x[a-f0-9]{64}$/i.test(r.hash||'')?r.hash:'';
-    const code=hash?mode==='base'?'<a href="https://sepolia.basescan.org/tx/'+hash+'" target="_blank" rel="noreferrer">'+hash+' ↗</a>':'<code>'+hash+'</code>':'';
-    return '<li><strong>'+h(r.label)+'</strong><span class="receipt-state">'+h(r.status||(mode==='local'?'Simulated':'Confirmed'))+'</span>'+(r.reason?'<small>'+h(r.reason)+'</small>':'')+code+'</li>';
+    const code=hash?(r.network||mode)==='base'?'<a href="https://sepolia.basescan.org/tx/'+hash+'" target="_blank" rel="noreferrer">'+hash+' ↗</a>':'<code>'+hash+'</code>':'';
+    return '<li><strong>'+h(r.label)+'</strong><span class="receipt-state">'+h(r.status||(mode==='local'?'Simulated':'Confirmed'))+'</span>'+(r.method?'<details><summary>Transaction details</summary><small>'+h(r.method)+'()</small><small>'+h(r.diff||'Ownership unchanged or unavailable')+'</small></details>':'')+(r.reason?'<small>'+h(r.reason)+'</small>':'')+code+'</li>';
   }
   function renderPanels(){
     const contract=chain?.loaded()||'';
@@ -137,5 +137,5 @@ const Batch=(()=>{
     let last=0;
     setInterval(()=>{const state=closed()?2:active&&active.deadline<=M.now()?1:0;if(last!==state&&!busy){last=state;render();}else tick();},1000);
   }
-  return {init,comparison,renderPanels,closed,cutoff,propose,badge,swappable,pills,releaseFields,timeline,memberIntro,detailActions,loopSummary,receiptHTML};
+  return {init,tick,comparison,renderPanels,closed,cutoff,propose,badge,swappable,pills,releaseFields,timeline,memberIntro,detailActions,loopSummary,receiptHTML};
 })();
