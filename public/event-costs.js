@@ -14,7 +14,9 @@ const EventCosts = (() => {
     const fanFees = triples * 450;
     const eventCost = triples * (2 + processingCents + 48) + support + admitted * intakeCents;
     const eventContribution = fanFees - eventCost;
+    const breakEven = contribution => contribution > 0 ? Math.ceil(fixedMonthly / contribution) : null;
     return {processingCents, support, fanFees, eventCost, eventContribution,
+      withoutSponsor: breakEven(eventContribution), withSponsor: breakEven(eventContribution + 10000),
       monthly: eventContribution * events + sponsored * 10000 - fixedMonthly};
   }
 
@@ -34,7 +36,8 @@ const EventCosts = (() => {
     out.innerHTML = '<p>Fan fees per event <b>' + money(plan.fanFees) + '</b></p><p>Variable costs per event <b>' + money(plan.eventCost) +
       '</b></p><p>Contribution before sponsorship <b>' + money(plan.eventContribution) +
       '</b></p><hr><strong>Monthly ' + (plan.monthly < 0 ? 'deficit' : 'balance') + ' ' + money(plan.monthly) +
-      '</strong><p>' + events + ' × ' + money(plan.eventContribution) + ' + ' + money(grants) + ' net sponsorship − $650.00 monthly fixed costs.</p>';
+      '</strong><p>' + events + ' × ' + money(plan.eventContribution) + ' + ' + money(grants) + ' net sponsorship − $650.00 monthly fixed costs.</p>'+
+      '<div class="break-even"><h4>Monthly break-even at this event size</h4><p>Without sponsorship <b>'+(plan.withoutSponsor??'Unreachable')+(plan.withoutSponsor?' events':'')+'</b></p><p>With $100 net per event <b>'+(plan.withSponsor??'Unreachable')+(plan.withSponsor?' events':'')+'</b></p></div>';
   }
   return {calculate, money, render};
 })();

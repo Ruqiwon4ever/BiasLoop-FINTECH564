@@ -11,8 +11,8 @@ const Batch=(()=>{
     const stock=copies(id),n=stock.filter(i=>i.status===1).length;
     if(!stock.length)return ['Catalog reference','ref'];
     if(!verified())return [n&&!closed()?'Simulated holding':'Simulated · locked','sim'];
-    if(!n||closed())return ['On-chain · swap locked','locked'];
-    return [n+' on-chain claim'+(n===1?'':'s')+' · open','live'];
+    if(!n||closed())return [scope()+' · swap locked','locked'];
+    return [scope()+' · '+n+' open claim'+(n===1?'':'s'),'live'];
   }
   const types=[['Sticker',/sticker/i],['Postcard',/postcard/i],['Poster',/poster/i],['Ticket',/\bticket\b/i],['Photo print',/photo print/i],['Polaroid-style card',/polaroid/i],['Photocard',/photocard|objekt|visual card|concept card|symbol card|trading card/i]];
   const benefits=[['POB',/pre.?order|\bpob\b/i],['Lucky draw',/lucky draw/i],['Video call',/video call|fancall/i],['Fansign',/fansign|fan sign/i],['Tour VIP',/\bvip\b/i],['Merch card',/merch photocard/i],['Album PC',/album photocard/i],['Brand collaboration',/brand collaboration/i]];
@@ -145,5 +145,5 @@ const Batch=(()=>{
     let last=0;
     setInterval(()=>{const state=closed()?2:active&&active.deadline<=M.now()?1:0;if(last!==state&&!busy){last=state;render();}else tick();},1000);
   }
-  return {init,tick,pendingSigned,comparison,renderPanels,closed,cutoff,propose,badge,swappable,pills,releaseFields,timeline,memberIntro,detailActions,loopSummary,receiptHTML};
+  return {init,tick,metadata,pendingSigned,comparison,renderPanels,closed,cutoff,propose,badge,swappable,pills,releaseFields,timeline,memberIntro,detailActions,loopSummary,receiptHTML};
 })();

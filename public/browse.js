@@ -1,6 +1,12 @@
 'use strict';
 const Gallery=(()=>{
   const PAGE=12;
+  let lastSession='';
+  function refresh(){
+    if($('catalog').hidden||$('collectionDesk').hidden||!Shelf.all().length)return;
+    const session=JSON.stringify([role,mode,chain?.loaded(),Batch.closed(),cards.map(c=>[c.id,c.owner,c.status,c.rev,c.refId])]);
+    if(session!==lastSession){lastSession=session;draw();}
+  }
   const tags=[
     ['Album photocard',/album photocard/i],['Pre-order benefit',/pre.?order|\bpob\b/i],
     ['Fansign',/fansign|fan sign/i],['Video call',/video call|fancall/i],['Lucky draw',/lucky draw/i],
@@ -14,6 +20,7 @@ const Gallery=(()=>{
     const p=base();if(value)p.set(key,value);else p.delete(key);
     if(key!=='page')p.delete('page');
     if(key==='group'){p.delete('member');p.delete('album');}
+    if(key==='group'||key==='member'){p.delete('shop');p.delete('item');}
     if(key==='member'){p.delete('album');if(value){const [artist,person]=value.split('/');p.set('group',artist);p.set('member',person);}}
     const u=link(p);if(location.hash===u)draw();else location.hash=u;
   }
@@ -32,10 +39,15 @@ const Gallery=(()=>{
     options('fAlbum',[...new Set(subset.map(x=>x.c.album))].sort((a,b)=>a.localeCompare(b)).map(v=>[v,v]),album,'All releases');
     options('fTag',tags.map(t=>[t[0],t[0]]),tag,'All card types');
     $('fList').value=status;$('catalogQuery').value=term;
+    const shop=p.get('shop')||'',item=p.get('item')||'';
+    const fields=subset.map(({c})=>Batch.metadata(c));
+    const choices=key=>[...new Set(fields.map(v=>v[key]))].sort().map(v=>[v,v]);
+    options('fShop',choices('shop'),shop,'All channels');
+    options('fItem',choices('item'),item,'All physical items');
     const tagged=tags.find(t=>t[0]===tag);
-    let rows=subset.filter(({m,c})=>(!album||c.album===album)&&(!tagged||tagged[1].test(c.variant+' '+c.kind))&&(!status||(status==='live'?Batch.swappable(c.id):b[status]?.includes(c.id)))&&term.toLowerCase().trim().split(/\s+/).every(s=>searchable(m,c).includes(s)));
+    let rows=subset.filter(({c})=>{const a=Batch.metadata(c);return (!shop||a.shop===shop)&&(!item||a.item===item);}).filter(({m,c})=>(!album||c.album===album)&&(!tagged||tagged[1].test(c.variant+' '+c.kind))&&(!status||(status==='live'?Batch.swappable(c.id):b[status]?.includes(c.id)))&&term.toLowerCase().trim().split(/\s+/).every(s=>searchable(m,c).includes(s)));
     // Alternate between artists on the unfiltered shelf.
-    if(!group&&!member&&!album&&!term&&!tag&&!status){
+    if(!group&&!member&&!album&&!term&&!tag&&!status&&!shop&&!item){
       const queues=groupData.map(g=>rows.filter(r=>r.m.group===g));rows=[];
       for(let i=0;queues.some(q=>i<q.length);i++)for(const q of queues)if(q[i])rows.push(q[i]);
     }
@@ -49,10 +61,10 @@ const Gallery=(()=>{
     }).join('')||'<p class="empty">No cards match these filters. <a href="#catalog">Clear filters</a></p>';
   }
   function init(){
-    [['fGroup','group'],['fMember','member'],['fAlbum','album'],['fTag','tag'],['fList','list']].forEach(([id,k])=>$(id).onchange=e=>set(k,e.target.value));
+    [['fGroup','group'],['fMember','member'],['fAlbum','album'],['fTag','tag'],['fShop','shop'],['fItem','item'],['fList','list']].forEach(([id,k])=>$(id).onchange=e=>set(k,e.target.value));
     $('catalogSearchForm').onsubmit=e=>{e.preventDefault();set('q',$('catalogQuery').value.trim());};
     $('catalogQuery').oninput=e=>{const p=base();const v=e.target.value.trim();if(v)p.set('q',v);else p.delete('q');p.delete('page');history.replaceState(null,'',link(p));draw();};
     $('collectionDesk').addEventListener('click',e=>{const b=e.target.closest('[data-mark]');if(b){Shelf.mark(b.dataset.mark,b.dataset.item);draw();Shelf.drawExchange();}});
   }
-  return {init,draw,searchable,albumURL};
+  return {init,draw,refresh,searchable,albumURL};
 })();

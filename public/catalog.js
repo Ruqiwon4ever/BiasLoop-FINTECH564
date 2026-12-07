@@ -22,23 +22,20 @@ function hydratePhotos(){
     if(img.src!==obj.url){img.src=obj.url;return;}
     img.alt=(obj.name||'Wonyoung')+' — reference image unavailable';
   };
-  const hero=document.getElementById('coverImg');hero.dataset.photo=BiasArt.hero.slug;
   document.addEventListener('error',e=>{if(e.target.tagName==='IMG')rescue(e.target);},true);
-  if(hero.complete&&!hero.naturalWidth)rescue(hero);
 }
 function credit(a){
   return '<a href="'+a.source+'" target="_blank" rel="noreferrer">'+h(a.name||'Wonyoung')+'</a>';
 }
 function setupGallery(){
   hydratePhotos();
-  $('credits').innerHTML='<p>Cover: '+credit(BiasArt.hero)+' by Robbie Klinkenberg, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. The cover crop is under the same license.</p><p>tripleS photographs by K-POPIT 케이팝잇, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>. Thumbnails are display crops. Original files: '+BiasArt.cards.map(credit).join(', ')+'. Reference photography illustrates fictional claims.</p>';
+  $('credits').innerHTML='<p>tripleS photographs by K-POPIT 케이팝잇, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>. Thumbnails are display crops. Original files: '+BiasArt.cards.map(credit).join(', ')+'. Reference photography illustrates fictional claims.</p>';
   $('cardSearch').oninput=renderGallery;
   $('cardFilter').onchange=renderGallery;
   $('gallery').onclick=e=>{const b=e.target.closest('[data-card]');if(b)openCard(Number(b.dataset.card));};
   $('closeDialog').onclick=()=>$('cardDialog').close();
   $('cardDialog').onclick=e=>{if(e.target===$('cardDialog'))$('cardDialog').close();};
-  $('browse').onclick=()=>{Shelf.home();goTo('catalog');};
-  $('iveCase').onclick=()=>{goTo('economics');$('ivePanel').scrollIntoView({block:'center'});};
+  $('browse').onclick=()=>{Shelf.home();$('collectionDesk').scrollIntoView({block:'start'});$('catalogQuery').focus({preventScroll:true});};
   $('detailBody').onclick=e=>{
     const btn=e.target.closest('[data-want]');if(!btn||busy)return;
     const id=Number(btn.dataset.want),card=cards.find(c=>c.id===id);

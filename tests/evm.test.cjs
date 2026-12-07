@@ -125,9 +125,9 @@ test('three typed approvals settle through the relayer and the rejected transact
     const {validatePublicReceipts}=require('../public/public-proof.js');
     const addr=await c.getAddress(),failed=await provider.getTransactionReceipt(rejected.hash);
     const verify=success=>validatePublicReceipts(addr,c.interface,success,failed,rejected);
-    verify(receipt);
+    assert.deepEqual(verify(receipt).map(t=>t.to),[owners[2],owners[0],owners[1]]);
     const delegated={status:1,to:await relay.getAddress(),logs:receipt.logs};
-    verify(delegated);
+    assert.deepEqual(verify(delegated),verify(receipt));
     const eventLogs=receipt.logs.filter(log=>c.interface.parseLog(log).name!=='Transfer');
     assert.throws(()=>verify({...delegated,logs:eventLogs}),/matching transfers/);
     assert.throws(()=>verify({...delegated,logs:receipt.logs.map(log=>({topics:log.topics,data:log.data,address:owners[0]}))}),/matching transfers/);

@@ -8,10 +8,15 @@ test('published monthly and mixed-sponsorship examples agree to the cent', () =>
   assert.equal(calculate({...base,events:3,sponsored:3}).monthly,-950);
   assert.equal(calculate({...base,events:6,sponsored:0}).monthly,3100);
   assert.equal(calculate({...base,route:'target'}).eventContribution,14000);
+  assert.equal(calculate(base).withoutSponsor,6);
+  assert.equal(calculate({...base,route:'target'}).withSponsor,3);
 });
 test('intake applies to untraded claims and the support shift is a floor', () => {
   assert.equal(calculate({...base,triples:0,intakeCents:2}).eventCost,300);
   assert.equal(calculate({...base,triples:25,minimumShift:true}).eventContribution,3925);
+  assert.equal(calculate({...base,triples:25,minimumShift:true}).withoutSponsor,17);
+  assert.equal(calculate({...base,triples:25,minimumShift:true}).withSponsor,5);
+  assert.equal(calculate({...base,triples:0}).withoutSponsor,null);
   assert.equal(calculate({...base,sponsored:5}),null);
   assert.equal(calculate({...base,triples:1.2}),null);
 });

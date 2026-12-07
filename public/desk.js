@@ -32,6 +32,12 @@ const Desk=(()=>{
       const signed=votes.includes(role);
       $('boxProposal').innerHTML='<div class="desk-status"><strong>'+votes.length+'/'+list.length+' signed</strong><progress max="'+list.length+'" value="'+votes.length+'"></progress><span data-timer="'+active.deadline+'"></span></div>'+pair(list,i)+'<div class="actions">'+button(signed?'You approved':'Confirm this swap','consent','',signed,'primary')+button('Withdraw approval','withdraw',list[i].id,!signed)+button('Settle all transfers','settle','',votes.length!==list.length,'primary')+'</div><p class="minor">Pending proposals expire within 24 hours or at the batch cutoff. You keep your current card unless every holder approves and the loop settles. You can withdraw before settlement.</p>';
     }
+    const next=list.find(c=>!votes.includes(c.owner));
+    if(mode==='evm'&&i>=0&&votes.includes(role)&&next){
+      const handoff='<button class="next-signer" data-role="'+next.owner+'">Review as '+h(roles[next.owner])+' →</button>';
+      $('boxProposal').insertAdjacentHTML('beforeend',handoff);
+      $('proposal').insertAdjacentHTML('beforeend',handoff);
+    }
     $('exchangeLoop').innerHTML=list.length===3?Batch.loopSummary(list):'';
     $('issuedTitle').textContent=role===6?'Locked claims awaiting dispatch':mode==='local'?'My simulated warehouse claims':'My issued on-chain claims';
     $('boxCutoff').innerHTML=Batch.cutoff()?'Warehouse batch · '+(Batch.closed()?'swap window closed':'time to swap cutoff <b data-timer="'+Batch.cutoff()+'"></b>'):'';
@@ -78,6 +84,15 @@ const Desk=(()=>{
     try{$('quickGuide').hidden=sessionStorage.getItem('biasloop.guide')==='closed';}catch{}
     $('hideGuide').onclick=()=>{$('quickGuide').hidden=true;try{sessionStorage.setItem('biasloop.guide','closed');}catch{}};
     $('closeResult').onclick=()=>$('liveResult').hidden=true;
+    for(const preset of document.querySelectorAll('[data-cost-case]'))preset.onclick=()=>{
+      const example=preset.dataset.costCase;
+      $('saleCount').value=example==='slow'?25:50;
+      $('processingRoute').value=example==='target'?'target':'domestic';
+      $('minimumShift').checked=example==='slow';
+      $('eventCount').value=4;$('sponsoredCount').value=2;
+      $('admittedCount').value=+$('saleCount').value*3;$('intakeCost').value='0.00';
+      money();
+    };
     $('closeDecision').onclick=()=>$('decisionDialog').close();
     $('decisionDialog').onclose=()=>{pending=null;};
     document.addEventListener('click',e=>{

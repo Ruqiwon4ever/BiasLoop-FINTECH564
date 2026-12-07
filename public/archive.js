@@ -10,7 +10,7 @@ const Shelf = (() => {
   function locationMember() { return members.get(location.hash.split('?')[0].replace(/^#member\//, '')); }
   function route() {
     const hash=location.hash.split('?')[0], m=locationMember();
-    const tabs={'my-box':'inventory',exchange:'exchange',claims:'inventory',inventory:'inventory',network:'network',economics:'economics'};
+    const tabs={'my-box':'inventory',exchange:'exchange',claims:'inventory',inventory:'inventory',network:'network',economics:'economics',project:'project'};
     const tab=tabs[hash.slice(1)];
     if(tab){if($('albumDialog').open)$('albumDialog').close();showTab(tab);return;}
     if(!hash && q.has('contract')){showTab('network');return;}
@@ -111,6 +111,7 @@ const Shelf = (() => {
     $('closeAlbum').onclick=()=>$('albumDialog').close();
     $('albumDialog').onclick=e=>{if(e.target===$('albumDialog'))$('albumDialog').close();};
     window.addEventListener('hashchange',route); Gallery.init(); Collection.init();
+    if(['#project','#network','#economics','#exchange','#my-box'].includes(location.hash.split('?')[0]))route();
     try{
       const response=await fetch('archive-data.json');if(!response.ok)throw Error('Archive not found');
       groups=await response.json();
@@ -119,8 +120,14 @@ const Shelf = (() => {
           if(id){const c=m.cards.find(x=>x.demo)||m.cards[0];claimByName.set(normalize(m.name),{m,c,claim:id<=6?id:null});}}
       }
       $('credits').insertAdjacentHTML('beforeend','<p>Member portraits and album-item previews are linked to their Bias Room catalog records. Collection imagery belongs to its respective artists, labels and contributors. Open an item for its source and edition.</p>');
+      const featuredGroup=groups.find(g=>g.slug==='triples');
+      const coverMembers=['YooYeon','NaKyoung','Xinyu'].map(name=>featuredGroup?.members.find(m=>m.name===name));
+      $('coverEditions').innerHTML=coverMembers.filter(Boolean).map(m=>{
+        const card=m.cards.find(c=>c.demo)||m.cards[0];
+        return '<a class="cover-edition" href="#member/'+memberKey(m.group,m)+'?card='+encodeURIComponent(card.id)+'"><span>'+front(m,card,true)+'</span><strong>'+esc(m.name)+'</strong><small>'+esc(card.album)+'</small></a>';
+      }).join('');
       route();render();
-    }catch{ $('memberGrid').innerHTML='<p class="empty">The member index could not load. Refresh to retry.</p>'; }
+    }catch{ const warning='<p class="empty">The catalog could not load. Refresh this page to try again, or <a href="#network">view the public receipts</a>.</p>'; $('memberGrid').innerHTML=warning; $('resultsGrid').innerHTML=warning; $('coverEditions').innerHTML=warning; }
   }
   function mark(kind,id,value){
     if(role<0||role>5||!references.has(id)||!['own','want'].includes(kind))return;

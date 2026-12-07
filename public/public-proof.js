@@ -17,7 +17,8 @@ function validatePublicReceipts(address,iface,success,failure,failedTx){
     if(event?.name!=='Settled')continue;
     const ids=event.args[1],cycle=moves.slice(-3);
     if(ids.length===3&&new Set(ids.map(String)).size===3&&cycle.length===3&&
-      new Set(cycle.map(m=>m.from)).size===3&&cycle.every((m,i)=>m.tokenId===ids[i]&&m.to===cycle[(i+2)%3].from))return;
+      new Set(cycle.map(m=>m.from)).size===3&&cycle.every((m,i)=>m.tokenId===ids[i]&&m.to===cycle[(i+2)%3].from))
+      return cycle.map(m=>({id:String(m.tokenId),from:m.from,to:m.to}));
     moves=[];
   }
   throw Error('The selected contract did not emit a three-claim settlement with matching transfers.');
@@ -42,11 +43,15 @@ const PublicProof=(()=>{
       const code=await rpc.getCode(addr),digest=ethers.sha256(code);
       if(code.toLowerCase()!==artifact.runtime.toLowerCase()&&!['0x717f951cb241ae0a4af0815758b8aa87f1ef9bcdc8b6a6887d2426f377348a2f','0xa93321dc8c0fa4100552ae1965c78448ed0a8ea7192aaf4fb66984cef56ab371','0xc27b210158d54bb4890baa7714939b99ec63ec09f10b9c3d4730817010aaa7e7'].includes(digest))throw Error('Unrecognized BiasLoop bytecode.');
       const [a,b,tx]=await Promise.all([rpc.getTransactionReceipt(yes),rpc.getTransactionReceipt(no),rpc.getTransaction(no)]);
-      validatePublicReceipts(addr,new ethers.Interface(artifact.abi),a,b,tx);
+      const transfers=validatePublicReceipts(addr,new ethers.Interface(artifact.abi),a,b,tx);
       const rows=[['Contract','address/'+addr],['Settled · three claims','tx/'+yes],['Reverted · zero transfers','tx/'+no]];
-      $('proofRecords').innerHTML='<p>Verified on chain 84532.</p>'+rows.map(([t,u])=>'<p><strong>'+t+'</strong><br><a rel="noreferrer" target="_blank" href="'+explorer+u+'">'+u.split('/')[1]+' ↗</a></p>').join('');
+      const addressLink=account=>'<a target="_blank" rel="noreferrer" aria-label="Inspect address '+account+'" href="'+explorer+'address/'+account+'">'+account.slice(0,6)+'…'+account.slice(-4)+'</a>';
+      $('proofRecords').innerHTML='<p>Verified on chain 84532.</p><div class="evidence-links">'+rows.map(([t,u])=>'<div><strong>'+t+'</strong><a rel="noreferrer" target="_blank" href="'+explorer+u+'">'+u.split('/')[1]+' ↗</a></div>').join('')+'</div>'+
+        '<table class="transfer-receipt"><caption>Change of holder in the successful transaction · block '+a.blockNumber+'</caption><thead><tr><th scope="col">Claim</th><th scope="col">From</th><th scope="col">To</th></tr></thead><tbody>'+
+        transfers.map(t=>'<tr><th scope="row">#'+t.id.padStart(3,'0')+'</th><td>'+addressLink(t.from)+'</td><td>'+addressLink(t.to)+'</td></tr>').join('')+'</tbody></table>';
       $('proofChip').textContent='Base Sepolia · '+addr.slice(0,6)+'…'+addr.slice(-4)+' ↗';$('proofChip').href=explorer+'address/'+addr;$('proofChip').target='_blank';$('proofChip').rel='noreferrer';
-      $('publicTxLinks').innerHTML=rows.slice(1).map(([t,u])=>'<a target="_blank" rel="noreferrer" href="'+explorer+u+'">'+t+' ↗</a>').join(' ');verified=input;$('copyProof').disabled=false;localStorage.setItem('biasloop.public.evidence',JSON.stringify(input));
+      $('publicTxLinks').innerHTML=rows.slice(1).map(([t,u])=>'<a target="_blank" rel="noreferrer" href="'+explorer+u+'">'+t+' ↗</a>').join(' ');verified=input;$('copyProof').disabled=false;
+      try{localStorage.setItem('biasloop.public.evidence',JSON.stringify(input));}catch{}
     }finally{if(!provider)rpc.destroy();}
   }
   async function publish(){
