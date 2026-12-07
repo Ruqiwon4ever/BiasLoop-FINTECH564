@@ -121,13 +121,13 @@ const Shelf = (() => {
       }
       $('credits').insertAdjacentHTML('beforeend','<p>Member portraits and album-item previews are linked to their Bias Room catalog records. Collection imagery belongs to its respective artists, labels and contributors. Open an item for its source and edition.</p>');
       const featuredGroup=groups.find(g=>g.slug==='triples');
-      const coverMembers=['YooYeon','NaKyoung','Xinyu'].map(name=>featuredGroup?.members.find(m=>m.name===name));
-      $('coverEditions').innerHTML=coverMembers.filter(Boolean).map(m=>{
+      const exampleMembers=['YooYeon','NaKyoung','Xinyu'].map(name=>featuredGroup?.members.find(m=>m.name===name));
+      $('classicEditions').innerHTML=exampleMembers.filter(Boolean).map(m=>{
         const card=m.cards.find(c=>c.demo)||m.cards[0];
-        return '<a class="cover-edition" href="#member/'+memberKey(m.group,m)+'?card='+encodeURIComponent(card.id)+'"><span>'+front(m,card,true)+'</span><strong>'+esc(m.name)+'</strong><small>'+esc(card.album)+'</small></a>';
+        return '<a class="sample-edition" href="#member/'+memberKey(m.group,m)+'?card='+encodeURIComponent(card.id)+'"><span>'+front(m,card)+'</span><strong>'+esc(m.name)+'</strong><small>'+esc(card.album)+'</small></a>';
       }).join('');
       route();render();
-    }catch{ const warning='<p class="empty">The catalog could not load. Refresh this page to try again, or <a href="#network">view the public receipts</a>.</p>'; $('memberGrid').innerHTML=warning; $('resultsGrid').innerHTML=warning; $('coverEditions').innerHTML=warning; }
+    }catch{ const warning='<p class="empty">The catalog could not load. Refresh this page to try again, or <a href="#network">view the public receipts</a>.</p>'; $('memberGrid').innerHTML=warning; $('resultsGrid').innerHTML=warning; $('classicEditions').innerHTML=warning; }
   }
   function mark(kind,id,value){
     if(role<0||role>5||!references.has(id)||!['own','want'].includes(kind))return;

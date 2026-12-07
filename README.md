@@ -23,7 +23,7 @@ The [public evidence page](https://biasloop-fintech564.vercel.app/#network) chec
 
 The artist directory includes tripleS, IVE, aespa, NMIXX, TWICE, BABYMONSTER, Hearts2Hearts, ITZY and LE SSERAFIM. Member pages have shareable fragment URLs. The curated album items retain a source record, edition or benefit description and full-front preview. Stickers, postcards and other collectibles are identified separately. Each exchange proposal shows both the offered and requested claim images. Personal binder entries are stored by role on the current device and never issue or transfer an on-chain claim. A catalog listing is no indication of stock.
 
-The home page links each of its three sample card fronts to the corresponding catalog record. Album and item previews link to Bias Room sources. Member reference portraits include credits in the app. The catalog’s retailer, benefit and physical-item filters distinguish album cards, exclusives, postcards and other inclusions. “Unlisted” preserves missing source metadata.
+The Wonyoung cover on the home page opens her IVE catalog. Exchange shows the three classic tripleS example cards with links to their editions. Network & receipts holds the contract, transaction links and transfer history. Album and item previews link to Bias Room sources. Photograph credits are in the footer. The catalog’s retailer, benefit and physical-item filters distinguish album cards, exclusives, postcards and other inclusions. “Unlisted” preserves missing source metadata.
 
 Node 22 LTS and npm with registry access for the full EVM build. The local walkthrough runs without packages.
 

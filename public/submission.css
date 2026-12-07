@@ -3,22 +3,22 @@
 :focus-visible {outline:3px solid #7652b7;outline-offset:3px}
 [hidden] {display:none!important}
 .head {min-height:66px;height:auto;flex-wrap:wrap;row-gap:5px;padding-top:9px;padding-bottom:9px}
-.drop-hero {background:#f8f3f1;border:1px solid #e7dedc;grid-template-columns:1fr 1.02fr;min-height:0;border-radius:20px;margin:22px 0}
+.drop-hero {background:linear-gradient(110deg,#faf5fa,#eee8fb);border:1px solid #e5dfeb;grid-template-columns:1.03fr 1fr;min-height:0;border-radius:20px;margin:22px 0}
 .drop-hero .cover-copy {padding:clamp(25px,4vw,55px)}
 .drop-hero h1 {font-size:clamp(48px,5vw,76px);line-height:.98;letter-spacing:-.065em}
 .drop-hero h1 em {color:#7d315a}
 .drop-hero .lede {max-width:32em;font-size:clamp(16px,1.23vw,19px);line-height:1.5}
 .hero-note {margin:12px 0 0;font-size:13px;color:#655a65}
-.drop-window {display:flex;flex-direction:column;justify-content:center;gap:17px;align-self:stretch;margin:0;background:#282135;color:#fff;padding:clamp(18px,2.5vw,34px)}
-.drop-caption,.drop-proof {display:flex;justify-content:space-between;align-items:center;gap:12px}
-.drop-caption strong {font-weight:640}.drop-caption span {font:italic 23px Georgia,serif;color:#ead3e8}
-.cover-editions {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(6px,1vw,13px);min-height:130px}
-.cover-edition {color:#fff;text-decoration:none;min-width:0;display:flex;flex-direction:column;gap:2px}
-.cover-edition>span {aspect-ratio:5/7;padding:4px;background:#fbf7f5;display:grid;place-items:center;border-radius:8px;margin-bottom:5px;overflow:hidden;transition:transform .18s ease;align-self:stretch}
-.cover-edition:hover>span {transform:translateY(-3px)}
-.cover-edition img {display:block;width:100%;height:100%;min-height:0;object-fit:contain;border-radius:5px}
-.cover-edition strong {font-size:clamp(12px,1.4vw,17px);letter-spacing:-.02em}.cover-edition small {font-size:12px;color:#e0d7e6}
-.drop-proof {color:#fff;border-top:1px solid #716079;padding-top:12px;font-size:14px;text-underline-offset:3px}
+.drop-hero .cover-photo {background:#24184d;min-height:285px}
+.cover-photo>a {display:block;position:absolute;inset:0}
+.cover-photo>a:focus-visible {outline:3px solid white;outline-offset:-5px;z-index:2}
+.cover-photo figcaption {pointer-events:none}
+.sample-editions {display:grid;grid-template-columns:repeat(3,minmax(0,160px));gap:clamp(8px,2vw,18px);margin-top:16px}
+.sample-edition {color:var(--ink);min-width:0;display:flex;flex-direction:column;gap:2px;text-decoration:none}
+.sample-edition>span {aspect-ratio:5/7;display:grid;place-items:center;background:#f4f0f4;border:1px solid var(--line);border-radius:8px;padding:4px;overflow:hidden}
+.sample-edition img {width:100%;height:100%;min-height:0;object-fit:contain;border-radius:5px}
+.sample-edition:hover strong,.sample-edition:focus-visible strong {text-decoration:underline}
+.sample-edition small {color:#655a65}
 #workspace {scroll-margin-top:12px}
 #workspace:focus:not(:focus-visible){outline:none}
 #quickGuide {margin:10px 0 0;border-radius:8px;background:#f6f4f7}
@@ -58,15 +58,13 @@
 #window .window-strip {margin:12px 0 19px}
 @media(max-width:850px) {
   .head .course{display:none}.drop-hero {grid-template-columns:1fr 1fr}
-  #publicTxLinks {display:flex;flex-wrap:wrap;gap:6px}
 }
 @media(max-width:650px) {
-  .head {gap:6px 10px}.head .mode {margin-left:0}
-  #publicTxLinks {order:4;flex-basis:100%;font-size:12px}
+  .head {gap:6px 10px}
   .drop-hero,.brief-grid,.evidence-links {grid-template-columns:1fr}
   .drop-hero {margin:12px 0}.drop-hero .cover-copy {padding:22px}
-  .drop-hero .lede {margin:10px 0 0}.drop-window {padding:16px 20px;gap:9px}
-  .cover-editions {min-height:0}.cover-edition>span {max-height:170px}
+  .drop-hero .lede {margin:10px 0 0}
+  .drop-hero .cover-photo {min-height:0;aspect-ratio:1.72;width:100%}
   .brief-grid>article {padding:17px 0}
   nav#workspace {flex-wrap:wrap;gap:2px;overflow:visible}
   nav#workspace button {padding:8px;font-size:13px;min-height:40px}
@@ -74,4 +72,3 @@
   .sectionhead {flex-wrap:wrap}.sectionhead label {max-width:100%}
   .scenario-picks button {font-size:13px}
 }
-@media(prefers-reduced-motion:reduce){.cover-edition>span{transition:none}}

@@ -34,7 +34,7 @@ const PublicProof=(()=>{
     return (await fetch('contract.json')).json();
   }
   async function verify(input,provider=null){
-    verified=null;$('attachProof').disabled=true;$('publicTxLinks').replaceChildren();$('copyProof').disabled=true;$('proofChip').textContent='Base Sepolia · 84532';$('proofChip').href='#network';$('proofChip').removeAttribute('target');$('proofRecords').textContent='Checking public evidence…';
+    verified=null;$('attachProof').disabled=true;$('copyProof').disabled=true;$('proofRecords').textContent='Checking public evidence…';
     const artifact=await assets(),[addr,yes,no]=input;
     if(!ethers.isAddress(addr)||![yes,no].every(x=>/^0x[0-9a-f]{64}$/i.test(x))||yes.toLowerCase()===no.toLowerCase())throw Error('Enter the contract address and two distinct transaction hashes.');
     const rpc=provider||new ethers.JsonRpcProvider('https://sepolia.base.org',84532,{staticNetwork:true});
@@ -49,8 +49,7 @@ const PublicProof=(()=>{
       $('proofRecords').innerHTML='<p>Verified on chain 84532.</p><div class="evidence-links">'+rows.map(([t,u])=>'<div><strong>'+t+'</strong><a rel="noreferrer" target="_blank" href="'+explorer+u+'">'+u.split('/')[1]+' ↗</a></div>').join('')+'</div>'+
         '<table class="transfer-receipt"><caption>Change of holder in the successful transaction · block '+a.blockNumber+'</caption><thead><tr><th scope="col">Claim</th><th scope="col">From</th><th scope="col">To</th></tr></thead><tbody>'+
         transfers.map(t=>'<tr><th scope="row">#'+t.id.padStart(3,'0')+'</th><td>'+addressLink(t.from)+'</td><td>'+addressLink(t.to)+'</td></tr>').join('')+'</tbody></table>';
-      $('proofChip').textContent='Base Sepolia · '+addr.slice(0,6)+'…'+addr.slice(-4)+' ↗';$('proofChip').href=explorer+'address/'+addr;$('proofChip').target='_blank';$('proofChip').rel='noreferrer';
-      $('publicTxLinks').innerHTML=rows.slice(1).map(([t,u])=>'<a target="_blank" rel="noreferrer" href="'+explorer+u+'">'+t+' ↗</a>').join(' ');verified=input;$('attachProof').disabled=false;$('copyProof').disabled=false;
+      verified=input;$('attachProof').disabled=false;$('copyProof').disabled=false;
       try{localStorage.setItem('biasloop.public.evidence',JSON.stringify(input));}catch{}
     }finally{if(!provider)rpc.destroy();}
   }

@@ -23,13 +23,15 @@ function hydratePhotos(){
     img.alt=(obj.name||'Wonyoung')+' — reference image unavailable';
   };
   document.addEventListener('error',e=>{if(e.target.tagName==='IMG')rescue(e.target);},true);
+  const cover=$('coverImg');
+  if(cover.complete&&!cover.naturalWidth)rescue(cover);
 }
 function credit(a){
   return '<a href="'+a.source+'" target="_blank" rel="noreferrer">'+h(a.name||'Wonyoung')+'</a>';
 }
 function setupGallery(){
   hydratePhotos();
-  $('credits').innerHTML='<p>tripleS photographs by K-POPIT 케이팝잇, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>. Thumbnails are display crops. Original files: '+BiasArt.cards.map(credit).join(', ')+'. Reference photography illustrates fictional claims.</p>';
+  $('credits').innerHTML='<p>'+credit(BiasArt.hero)+' cover photograph by Robbie Klinkenberg. The image is cropped for display under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p><p>tripleS photographs by K-POPIT 케이팝잇, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>. Thumbnails are display crops. Original files: '+BiasArt.cards.map(credit).join(', ')+'. Reference photography illustrates fictional claims.</p>';
   $('cardSearch').oninput=renderGallery;
   $('cardFilter').onchange=renderGallery;
   $('gallery').onclick=e=>{const b=e.target.closest('[data-card]');if(b)openCard(Number(b.dataset.card));};
