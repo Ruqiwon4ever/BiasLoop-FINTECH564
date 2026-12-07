@@ -168,6 +168,11 @@ document.querySelector('main').addEventListener('click',e=>{
   });
 });
 for(const id of ['local','evm','base'])$(id).onclick=()=>task(()=>network(id));
+$('attachProof').onclick=()=>task(async()=>{
+  const address=PublicProof.verifiedAddress();
+  if(mode!=='base'||!address)throw Error('Connect to Base Sepolia and verify the public receipts first.');
+  await bind(address);loadShared();say('Verified public contract loaded.');
+});
 $('attach').onclick=()=>task(async()=>{await bind($('address').value.trim());loadShared();say('Contract loaded.');});
 $('deploy').onclick=()=>task(async()=>{const addr=await chain.deploy();await bind(addr);receipts.push(chain.startup.at(-1));say('Contract deployed. The issuer can now open the six-card batch.');});
 $('issue').onclick=()=>task(async()=>{const tx=await chain.open($('holders').value.trim().split(/[\s,]+/));await bind(await chain.address());receipts.push({label:'Six demo claims issued',hash:tx,who:[0,1,2,3,4,5,6],status:'Confirmed'});say('Batch opened.');});

@@ -83,6 +83,13 @@ const Desk=(()=>{
   function init(){
     try{$('quickGuide').hidden=sessionStorage.getItem('biasloop.guide')==='closed';}catch{}
     $('hideGuide').onclick=()=>{$('quickGuide').hidden=true;try{sessionStorage.setItem('biasloop.guide','closed');}catch{}};
+    function responseOdds(){
+      const p=$('responseChance').valueAsNumber/100;
+      $('responsePercent').textContent=Math.round(p*100)+'%';
+      $('pairChance').textContent=(100*p**2).toFixed(1)+'%';
+      $('tripleChance').textContent=(100*p**3).toFixed(1)+'%';
+    }
+    $('responseChance').oninput=responseOdds;responseOdds();
     $('closeResult').onclick=()=>$('liveResult').hidden=true;
     for(const preset of document.querySelectorAll('[data-cost-case]'))preset.onclick=()=>{
       const example=preset.dataset.costCase;

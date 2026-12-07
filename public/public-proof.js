@@ -34,7 +34,7 @@ const PublicProof=(()=>{
     return (await fetch('contract.json')).json();
   }
   async function verify(input,provider=null){
-    verified=null;$('publicTxLinks').replaceChildren();$('copyProof').disabled=true;$('proofChip').textContent='Base Sepolia · 84532';$('proofChip').href='#network';$('proofChip').removeAttribute('target');$('proofRecords').textContent='Checking public evidence…';
+    verified=null;$('attachProof').disabled=true;$('publicTxLinks').replaceChildren();$('copyProof').disabled=true;$('proofChip').textContent='Base Sepolia · 84532';$('proofChip').href='#network';$('proofChip').removeAttribute('target');$('proofRecords').textContent='Checking public evidence…';
     const artifact=await assets(),[addr,yes,no]=input;
     if(!ethers.isAddress(addr)||![yes,no].every(x=>/^0x[0-9a-f]{64}$/i.test(x))||yes.toLowerCase()===no.toLowerCase())throw Error('Enter the contract address and two distinct transaction hashes.');
     const rpc=provider||new ethers.JsonRpcProvider('https://sepolia.base.org',84532,{staticNetwork:true});
@@ -50,7 +50,7 @@ const PublicProof=(()=>{
         '<table class="transfer-receipt"><caption>Change of holder in the successful transaction · block '+a.blockNumber+'</caption><thead><tr><th scope="col">Claim</th><th scope="col">From</th><th scope="col">To</th></tr></thead><tbody>'+
         transfers.map(t=>'<tr><th scope="row">#'+t.id.padStart(3,'0')+'</th><td>'+addressLink(t.from)+'</td><td>'+addressLink(t.to)+'</td></tr>').join('')+'</tbody></table>';
       $('proofChip').textContent='Base Sepolia · '+addr.slice(0,6)+'…'+addr.slice(-4)+' ↗';$('proofChip').href=explorer+'address/'+addr;$('proofChip').target='_blank';$('proofChip').rel='noreferrer';
-      $('publicTxLinks').innerHTML=rows.slice(1).map(([t,u])=>'<a target="_blank" rel="noreferrer" href="'+explorer+u+'">'+t+' ↗</a>').join(' ');verified=input;$('copyProof').disabled=false;
+      $('publicTxLinks').innerHTML=rows.slice(1).map(([t,u])=>'<a target="_blank" rel="noreferrer" href="'+explorer+u+'">'+t+' ↗</a>').join(' ');verified=input;$('attachProof').disabled=false;$('copyProof').disabled=false;
       try{localStorage.setItem('biasloop.public.evidence',JSON.stringify(input));}catch{}
     }finally{if(!provider)rpc.destroy();}
   }
@@ -102,5 +102,5 @@ const PublicProof=(()=>{
     if(values?.length===3&&values.every(Boolean)){fill(values);await run(()=>verify(values));}
     else $('proofRecords').textContent='Public settlement evidence is pending. Browser EVM receipts belong to this session.';
   }
-  return {init};
+  return {init,verifiedAddress:()=>verified?.[0]};
 })();

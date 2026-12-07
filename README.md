@@ -6,12 +6,16 @@ A classroom prototype for exchanging the right to receive one identified photoca
 
 **Repository:** https://github.com/Ruqiwon4ever/BiasLoop-FINTECH564
 
-The deployment runs the model, archive and Solidity/EVM integration tests. The browser EVM was also used from the public website to obtain three approvals, atomically settle claims #001–#003, claim #001 as its new holder, and mark it dispatched as the warehouse. Public Base Sepolia mode is available for a funded test wallet; the classroom verification used the isolated browser chain.
+## Review the submission
+
+Start with the [live project guide](https://biasloop-fintech564.vercel.app/#project). Try the interactive six-claim batch in [Exchange](https://biasloop-fintech564.vercel.app/#exchange), review a shipping lock in [MY BOX](https://biasloop-fintech564.vercel.app/#my-box), and adjust payment and staffing assumptions in [Fan economics](https://biasloop-fintech564.vercel.app/#economics).
+
+The [public evidence page](https://biasloop-fintech564.vercel.app/#network) checks the deployed bytecode and two Base Sepolia receipts without asking the reviewer to connect a wallet. The [public contract](https://sepolia.basescan.org/address/0xa0E19B724FB7f60E18c29Bc5b7fC824330798057) recorded a [rejected settlement](https://sepolia.basescan.org/tx/0x97d22c6ce0c1b259f233a0b1e82539e336bf9bd54abb7504a27fc820601fa474) and a [three-claim settlement](https://sepolia.basescan.org/tx/0x9c02775808b518b1d1d7fbcca837c31cc0e252ffa434b3185c151986a5ca8b76). Its three claims are separate from the fresh six-claim browser exercise. Both use fictional inventory.
 
 ## Try the exchange
 
 1. In **Card catalog**, choose a group or search for **S07**. Open NaKyoung’s member page, choose an album item, and open its full preview. The issued item offers **Review exchange claim**; the other references can be saved to the current collector’s owned or wanted list. For a direct route, open **Exchange** and click **Choose wanted card** to select an edition. With the default wishes, compare **Pairs only** (2 of 6) and **Pairs + triples** (5 of 6).
-2. Review the three-person loop. Choose Ari, Bo, and Cam in the role selector, approving once as each. Settle the loop. Claim #002 now belongs to Ari, #003 to Bo and #001 to Cam.
+2. Review the three-person loop. Approve as Ari, then use the next-reviewer button to inspect and approve each remaining offer as Bo and Cam. Settle the loop. Claim #002 now belongs to Ari, #003 to Bo and #001 to Cam.
 3. Open **MY BOX** as Ari and claim #002. Select **Warehouse**, compare the draft label to the locked recipient, correct the draft if necessary, verify it and record dispatch. The original holder can no longer claim it.
 4. To test a failure, use **Exchange → Test contract protections**. The isolated batch records a rejected transaction and the owners before and after. Change a wish to see the matcher recompute.
 
@@ -19,7 +23,7 @@ The deployment runs the model, archive and Solidity/EVM integration tests. The b
 
 The artist directory includes tripleS, IVE, aespa, NMIXX, TWICE, BABYMONSTER, Hearts2Hearts, ITZY and LE SSERAFIM. Member pages have shareable fragment URLs. The curated album items retain a source record, edition or benefit description and full-front preview. Stickers, postcards and other collectibles are identified separately. Each exchange proposal shows both the offered and requested claim images. Personal binder entries are stored by role on the current device and never issue or transfer an on-chain claim. A catalog listing is no indication of stock.
 
-The cover uses Robbie Klinkenberg’s Wonyoung concert photograph from Amsterdam. Six tripleS member reference portraits are by K-POPIT. Each image has a source and licence in the site’s photo credits and in `public/art.js`. The build caches all seven images from Wikimedia Commons. The individual portraits illustrate the fictional demo collection. Fan economics includes the Momo photobook example and an adjustable-price IVE group order example.
+The home page links each of its three sample card fronts to the corresponding catalog record. Album and item previews link to Bias Room sources. Member reference portraits include credits in the app. The catalog’s retailer, benefit and physical-item filters distinguish album cards, exclusives, postcards and other inclusions. “Unlisted” preserves missing source metadata.
 
 Node 22 LTS and npm with registry access for the full EVM build. The local walkthrough runs without packages.
 
@@ -72,7 +76,7 @@ Each new batch enforces a 48-hour exchange window starting at issuance. Each pro
 
 Opening MY BOX starts a fresh browser Ethereum chain and issues six sample claims. Select Ari, Bo and Cam in turn and compare the exact editions before approving. Each holder signs an EIP-712 approval off-chain. The signatures remain in the active browser session. Settle all three together through one relayed settleSigned transaction and inspect the before/after owners. Exchange runs withdrawal, locked-card and duplicate-redemption checks on a separate chain. Local transaction hashes can be inspected inside the application. The shipping demo encrypts a fictional destination in IndexedDB. No address is sent to a warehouse or written to the contract.
 
-Network & receipts also supports public proofs on Base Sepolia (84532). A funded test wallet confirms four transactions: deployment, sample issuance, a rejected settlement without approvals, and settlement with three signatures. The three public-demo holders are disposable classroom signers. Network verifies the deployed bytecode, transaction destinations, receipt statuses, failed method and the three-item Settled event before offering a shareable link. Published evidence can be set in public/base-proof.json as [contractAddress, successfulTransactionHash, failedTransactionHash]. Existing deployments without relayed signatures remain attachable with direct consent.
+The published proof is configured in public/base-proof.json. On Base Sepolia the verifier checks the runtime, receipt statuses, rejected method, and the emitting contract’s Settled event with three matching Transfer events. This supports a wallet forwarding the successful call through a delegation manager. The displayed before-and-after addresses come from those public event logs. A funded test wallet is required only to create a new public example or submit a new transaction.
 
 The proposed revenue is $1.50 per successful participant and optional $100 event sponsorship for sold-out fulfillment or group orders. The default model uses three separate card payments ($1.03 per triple) and $2.27 contribution per fully paid triple. Four events of 50 triples each, including two net $100 sponsorships, leave $4 against the $650 monthly budget. The $240 sponsored contribution is the alternative $0.50 processing target at 50 triples. The calculator also covers a minimum support shift and incremental intake costs for claims that never trade. Payment collection, public paymasters, passkeys and paid USDC top-ups are future features.
 
