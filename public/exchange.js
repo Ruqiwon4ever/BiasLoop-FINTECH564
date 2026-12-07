@@ -2,9 +2,9 @@
 const Exchange=(()=>{
   const serial=id=>'#'+String(id).padStart(3,'0');
   const amount=n=>'$'+n.toFixed(2);
-  let drafts=new Map(),cooldowns=new Map(),lastEditor='',lastOut='',timer;
+  let drafts=new Map(),lastEditor='',lastOut='';
   function clearSession(){
-    drafts.clear();cooldowns.clear();lastEditor='';lastOut='';
+    drafts.clear();lastEditor='';lastOut='';
     $('rule').value='3';$('probeResult').replaceChildren();$('draftNote').textContent='';
     $('exchangeOutcome').replaceChildren();$('exchangeOutcome').hidden=true;
   }
@@ -72,9 +72,9 @@ const Exchange=(()=>{
     const receipt=receipts.slice().reverse().find(r=>r.value),v=receipt?.value,n=v?.n||3;
     const fee=1.5*n,three=n===3;
     const fixed='Under the proposed model, the album purchase (for example ₩39,000) stays with the retailer. No charge is collected here.';
-    $('valueReceipt').innerHTML=(v?'<p><strong>'+v.before+'/'+n+' → '+v.after+'/'+n+' participants hold a wanted edition.</strong> Inventory change: '+v.inventory+'. '+(v.outsidersSame?'All other claims retained their owners. ':'')+(v.before===0&&v.after===n&&v.outsidersSame?'The stated preferences imply a Pareto improvement before costs.':'Actual enjoyment and willingness to pay are unmeasured.')+'</p>':'<p>Illustrative three-way settlement. Your completed transaction will appear here.</p>')+
+    $('valueReceipt').innerHTML=(v?'<p><strong>'+v.before+'/'+n+' → '+v.after+'/'+n+' participants hold a wanted edition.</strong> Inventory change: '+v.inventory+'. '+(v.outsidersSame?'All other claims retained their owners. ':'')+(v.before===0&&v.after===n&&v.outsidersSame?'All selected editions satisfy the recorded wishes. Net benefit depends on each fan’s time, fee and alternative.':'Actual enjoyment and willingness to pay are unmeasured.')+'</p>':'<p>Illustrative three-way settlement. Your completed transaction will appear here.</p>')+
       '<p><strong>'+amount(fee)+' in proposed success fees</strong> · '+n+' participants × $1.50</p>'+
-      (three?'<dl class="fee-lines"><div><dt>Sponsored gas allowance</dt><dd>$0.02</dd></div><div><dt>Payment processing</dt><dd>$0.50</dd></div><div><dt>Warehouse service reserve</dt><dd>$0.48</dd></div><div><dt>Platform share before support</dt><dd>$3.50</dd></div></dl><p>After $0.70 support, one completed loop contributes <strong>$2.80</strong>. Fifty loops plus $100 eligible sponsorship contribute $240.</p>':'<p>The published cost breakdown models a three-person loop.</p>')+'<p class="minor">'+fixed+'</p>';
+      (three?'<dl class="fee-lines"><div><dt>Sponsored gas allowance</dt><dd>$0.02</dd></div><div><dt>Three separate card payments (modeled)</dt><dd>$1.03</dd></div><div><dt>Warehouse service reserve</dt><dd>$0.48</dd></div><div><dt>Amount before support</dt><dd>$2.97</dd></div></dl><p>After $0.70 support, one completed triple contributes <strong>$2.27</strong> before other costs. <a href="#economics">Compare payment routes and monthly costs</a>.</p>':'<p>The published cost breakdown models a three-person loop.</p>')+'<p class="minor">'+fixed+'</p>';
     const price=$('outsideCost').valueAsNumber;
     $('avoided').textContent=Number.isFinite(price)&&price>=0?'If each of '+n+' fans would otherwise spend '+amount(price)+', their modeled net difference after fees is '+amount(n*price-fee)+'.':'Enter a nonnegative alternative cost.';
     const top=$('topUp').valueAsNumber;
@@ -97,13 +97,7 @@ const Exchange=(()=>{
     if(!list.length)return;
     const url=URL.createObjectURL(new Blob([csv],{type:'text/csv'})),a=document.createElement('a');a.href=url;a.download='biasloop-locked-claims.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
-  function withdrawn(person){if(mode!=='base')cooldowns.set(person,M.now()+60);}
-  function checkCooldown(person){if((cooldowns.get(person)||0)>M.now())throw Error('This demo has a 60-second cooling-off period for new approvals after withdrawal. Other holders can re-match now.');}
-  function cooldown(){
-    const left=(cooldowns.get(role)||0)-M.now();
-    $('cooldownNote').textContent=left>0?'You withdrew. Your card stayed in storage. New approvals resume in '+left+'s (browser demo policy).':'';
-  }
-  function draw(){graph();editor();value();ledger();cooldown();$('resetExchange').disabled=mode==='base';}
+  function draw(){graph();editor();value();ledger();$('resetExchange').disabled=mode==='base';}
   async function probe(kind){
     const result=$('probeResult');result.textContent='Running the selected check on a separate browser EVM…';
     let lab;
@@ -114,7 +108,7 @@ const Exchange=(()=>{
       let trial=p,actor=0,expected='',explanation='';
       if(kind==='withdraw'){
         await approve(p,[0,1,2]);await lab.send('withdraw',2,3);expected='PROPOSAL_WITHDRAWN';
-        explanation='Cam withdrew before settlement. All cards remain available. In the active browser demo, only the withdrawing collector enters a 60-second approval cooldown.';
+        explanation='Cam withdrew before settlement. All cards remain available. Other participants can seek a fresh proposal. Normal withdrawal leaves delivery rights intact.';
       }else if(kind==='lock'){
         await approve(p,[0,1,2]);await lab.send('settle',0,p);
         trial=M.proposal(await lab.snapshot(),[1,2,3],M.now(),lab.cutoff());await approve(trial,[0,1,2]);
@@ -156,7 +150,6 @@ const Exchange=(()=>{
     $('resetExchange').onclick=()=>{if(mode!=='base')task(async()=>{await network('evm');say('Fresh six-card sandbox ready. Original owners and wishlists restored.');});};
     $('exchangeOutcome').onclick=e=>{if(e.target.closest('#openValue')){$('valueDrawer').open=true;$('valueDrawer').scrollIntoView({block:'start'});}};
     $('exportLocked').onclick=exportList;$('outsideCost').oninput=value;$('topUp').oninput=value;$('feeQuote').onclick=quote;
-    timer=setInterval(cooldown,1000);
   }
-  return {init,draw,run,clearSession,outcome,withdrawn,checkCooldown,probe};
+  return {init,draw,run,clearSession,outcome,probe};
 })();

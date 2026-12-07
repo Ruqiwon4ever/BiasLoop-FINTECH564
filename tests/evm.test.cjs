@@ -3,6 +3,29 @@ const assert=require('node:assert/strict');
 const ganache=require('ganache');
 const {ethers}=require('ethers');
 const artifact=require('../dist/contract.json');
+test('browser approvals stay off-chain until one relay settles the displayed loop',async()=>{
+  const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
+  const context=vm.createContext({ethers,Ganache:ganache,fetch:async()=>({ok:true,json:async()=>artifact})});
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'../public/chain.js'),'utf8'),context);
+  const lab=await vm.runInContext("BiasChain.prepare('evm')",context);
+  try{
+    const proposal={ids:[1,2,3],versions:[1,1,1],deadline:Math.floor(Date.now()/1000)+3600};
+    const height=async()=>Number(await lab.raw.request({method:'eth_blockNumber',params:[]}));
+    const firstBlock=await height(),before=await lab.snapshot();
+    await lab.collectSignature(proposal,0);
+    await assert.rejects(lab.signedSettlement(proposal,true),/Waiting/);
+    await lab.collectSignature(proposal,1);
+    await lab.collectSignature(proposal,2);
+    assert.equal(await height(),firstBlock);
+    assert.deepEqual(await lab.snapshot(),before);
+    await lab.signedSettlement(proposal,true);
+    assert.match(await lab.signedSettlement(proposal),/^0x[\da-f]{64}$/i);
+    assert.equal(await height(),firstBlock+1);
+    const rows=Array.from(await lab.snapshot());
+    assert.deepEqual(rows.slice(0,3).map(c=>c.owner),[2,0,1]);
+    assert.equal(lab.signedHolders(proposal).length,0);
+  }finally{await lab.raw.disconnect();}
+});
 test('EVM issuance, consent, atomic settlement, revocation, dispatch and replay rules',async()=>{
   const rpc=ganache.provider({logging:{quiet:true},chain:{hardfork:'shanghai'},wallet:{totalAccounts:7}});
   try{

@@ -38,7 +38,7 @@ const Collection = (() => {
     $('stockHelp').textContent=staff?'Choose a locked claim to record its simulated dispatch.':'Review your card and edition. Claiming it for shipping closes it to further swaps.';
     $('stock').innerHTML=list.map(item=>{
       const ref=Shelf.referenceFor(item.id);if(!ref)return '';
-      const {m,c}=ref, act=item.status===1?button('Review shipping lock','claim',item.id,false,'primary'):staff?button('Mark dispatched','dispatch',item.id,false,'primary'):'';
+      const {m,c}=ref, act=item.status===1?button('Review shipping lock','claim',item.id,false,'primary'):staff?Packing.controls(item):'';
       return '<article class="cardbox my-claim"><button class="claim-preview" aria-label="View '+h(m.name)+' card" data-open-card="'+item.id+'">'+Shelf.front(m,c,true)+'</button><div class="claim-copy"><p class="eyebrow">'+h(m.group.name)+' · '+h(m.name)+'</p><h3>'+h(c.album)+'</h3><p>'+h(c.variant)+'</p><div class="claim-status"><span class="tag">'+(item.status===2?'Locked for shipping':M.states[item.status])+'</span><small>Claim #'+String(item.id).padStart(3,'0')+'</small></div>'+(staff?'<p><strong>Ship to '+h(roles[item.owner])+'</strong> · Final claim holder</p>':'')+(!staff&&item.status===1&&!Batch.closed()?'<button data-box-offer="'+item.id+'">Offer this claim</button>':'')+act+'<p class="dispatch-note">One redemption locks this claim against future transfers. The warehouse verifies the physical item and handles delivery or damage evidence off-chain.</p></div></article>';
     }).join('')||'<p class="empty">'+(staff?'No claims are waiting for dispatch.':role<0?'Connect a registered holder wallet to see its claims.':'You have no issued claims in this batch.')+'</p>';
   }
@@ -95,9 +95,9 @@ const Collection = (() => {
       if(!item)return;wishes[role]=item.id-1;
     }
     const ring=matches().rings.find(ids=>ids.includes(holding()?.id));
-    if(!active||!ring||active.ids.join()!==ring.join()){active=ring?Batch.propose(ring):null;votes=[];}
+    if(!Batch.pendingSigned() && (!active||!ring||active.ids.join()!==ring.join())){active=ring?Batch.propose(ring):null;votes=[];}
     $('pickDialog').close();save();render();
-    say(ring?'Matching loop available. Review the exact cards before approving.':'Selection saved. Waiting for a compatible offer in this batch.');
+    say(Batch.pendingSigned()?'Selection saved. Your signed proposal remains active.':ring?'Matching loop available. Review the exact cards before approving.':'Selection saved. Waiting for a compatible offer in this batch.');
     if(mode!=='local')task(async()=>{await sync();});
   }
   function init(){

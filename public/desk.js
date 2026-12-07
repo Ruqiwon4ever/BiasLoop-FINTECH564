@@ -39,13 +39,13 @@ const Desk=(()=>{
     $('mySaved').innerHTML=['want','own'].map(k=>'<details><summary>'+ (k==='want'?'Wanted':'Marked owned')+' · '+b[k].length+'</summary><div class="saved-list">'+b[k].map(id=>{const r=Shelf.byId(id);return r?'<button data-box-ref="'+h(id)+'">'+Shelf.front(r.m,r.c)+h(r.m.name)+' · '+h(r.c.album)+'</button>':'';}).join('')+'</div></details>').join('');
     Exchange.draw();Batch.tick();
   }
-  function terms(){return mode==='evm'?'No coins or wallet setup needed. Signing costs $0.00. The demo relayer pays the network fee.':mode==='base'?'Your connected wallet submits the approval and shows the test ETH network fee.':'This walkthrough records a simulated approval on this device.';}
+  function terms(){return mode==='evm'?'Your signature stays in this browser until every holder signs. Signing costs $0.00. The demo relayer submits one settlement transaction.':mode==='base'?'Your connected wallet submits the approval and shows the test ETH network fee.':'This walkthrough records a simulated approval on this device.';}
   function confirm(cmd,id){
     const list=items(),i=list.findIndex(c=>c.owner===role),c=cards.find(x=>x.id===id);
     if(cmd==='consent'&&(i<0||votes.includes(role))||cmd==='claim'&&(!c||c.owner!==role||c.status!==1))return;
     pending={cmd,id,role,mode,chain,rev:c?.rev,key:active&&M.key(active)};
     $('decisionTitle').textContent=cmd==='consent'?'Confirm your exchange':'Review shipping lock';
-    $('decisionBody').innerHTML=cmd==='consent'?pair(list,i)+'<p>'+terms()+'</p><p>The proposed service fee is $1.50 per person on successful settlement. This demo charges $0. If a holder withdraws or the offer expires within 24 hours, no cards move.</p><details><summary>Signature and execution details</summary><p>In Browser EVM, EIP-712 approval binds the exact claims, revisions, contract, chain and deadline. Public account abstraction and paymaster sponsorship are planned.</p></details><div class="actions"><button data-dismiss>Cancel</button><button class="primary" data-commit>Confirm as '+h(roles[role])+'</button></div>':'<p>Claim '+tag(id)+' will be permanently locked against further transfers. Only the warehouse can mark it dispatched. This demo uses a fictional delivery destination.</p><div class="actions"><button data-dismiss>Keep swappable</button><button data-shipping-next class="primary">Continue to delivery details</button></div>';
+    $('decisionBody').innerHTML=cmd==='consent'?pair(list,i)+'<p>'+terms()+'</p><p>The proposed service fee is $1.50 per person on successful settlement. This demo charges $0. If a holder withdraws or the offer expires within 24 hours, no cards move.</p><details><summary>Signature and execution details</summary><p>In Browser EVM, The demo signature commits to a proposal digest covering claim IDs, revisions and deadline, scoped to this chain and contract. Condition and fees are displayed terms and are not signed by this prototype. Public account abstraction and paymaster sponsorship are planned.</p></details><div class="actions"><button data-dismiss>Cancel</button><button class="primary" data-commit>Confirm as '+h(roles[role])+'</button></div>':'<p>Claim '+tag(id)+' will be permanently locked against further transfers. Only the warehouse can mark it dispatched. This demo uses a fictional delivery destination.</p><div class="actions"><button data-dismiss>Keep swappable</button><button data-shipping-next class="primary">Continue to delivery details</button></div>';
     $('decisionDialog').showModal();
   }
   async function shippingDraft(p,destination){
@@ -72,10 +72,7 @@ const Desk=(()=>{
     const cost=$('swapcost').valueAsNumber,value=$('bookvalue').valueAsNumber,price=+$('singlePrice').value;
     $('singleOut').textContent=price.toLocaleString();$('bookslider').value=String(value||0);
     $('singleNet').textContent=Number.isFinite(cost)&&cost>=0?'Buying this exact secondhand card instead of swapping would cost ₩'+Math.abs(price-cost).toLocaleString('en-US')+(price>=cost?' more.':' less.'):'Enter a nonnegative swap cost.';
-    const n=$('saleCount').valueAsNumber;if(!Number.isInteger(n)||n<0){$('unitResult').textContent='Enter a nonnegative number of completed swaps.';return;}
-    const sponsor=Number($('sponsor').value),revenue=n*4.5+sponsor,costs=n*1.7,margin=revenue-costs;
-    const usd=n=>'$'+n.toLocaleString('en-US',{maximumFractionDigits:2});
-    $('unitResult').innerHTML='<p>'+usd(n*4.5)+' fan fees + '+usd(sponsor)+' sponsor − '+usd(costs)+' variable cost</p><strong>'+usd(margin)+' contribution per event</strong><p>'+ (margin>0?Math.ceil(650/margin)+' similar event(s) cover $650 fixed cost.':'Fixed costs cannot be covered at this volume.')+'</p>';
+    EventCosts.render();
   }
   function init(){
     try{$('quickGuide').hidden=sessionStorage.getItem('biasloop.guide')==='closed';}catch{}
@@ -100,7 +97,7 @@ const Desk=(()=>{
       }
       if(b.hasAttribute('data-commit')&&pending&&!busy){const p=pending,d=$('mockDestination')?.value;$('decisionDialog').close();task(()=>commit(p,d));}
     });
-    for(const id of ['swapcost','bookvalue','singlePrice','saleCount','sponsor'])$(id).addEventListener('input',money);
+    for(const id of ['swapcost','bookvalue','singlePrice','saleCount','processingRoute','eventCount','sponsoredCount','minimumShift','admittedCount','intakeCost'])$(id).addEventListener('input',money);
     $('bookslider').oninput=()=>{$('bookvalue').value=$('bookslider').value;economics();money();};money();PublicProof.init();
   }
   return {init,render,triangle,diff,notify,confirm};

@@ -101,12 +101,20 @@ const Batch=(()=>{
     const item=stock.find(c=>c.owner!==role)||stock[0];
     if(role>=0&&role<6&&item.owner!==role)wishes[role]=item.id-1;
     const ring=Collection.matches().rings.find(r=>r.includes(item.id)&&r.some(n=>cards.find(c=>c.id===n)?.owner===role));
+    if(pendingSigned()){
+      if($('albumDialog').open)$('albumDialog').close();
+      goTo('exchange');say('Preference saved. Your signed proposal is still available for settlement or withdrawal.');return;
+    }
     if(ring){let reuse=false;
       if(active&&active.ids.join()===ring.join()){try{M.current(cards,active);reuse=true;}catch{}}
       if(!reuse)active=propose(ring);
     }else active=null;
     if($('albumDialog').open)$('albumDialog').close();
     goTo('exchange');say(ring?'Review the exact transfers and existing approvals.':'This claim is in storage. A compatible loop is still needed.');
+  }
+  function pendingSigned(){
+    if(!active||!votes.length||closed())return false;
+    try{M.current(cards,active);return true;}catch{return false;}
   }
   function progress(n){return '<div class="sign-progress"><progress max="'+n+'" value="'+votes.length+'"></progress> <b>'+votes.length+'/'+n+' signed</b></div>';}
   function loopSummary(items){
@@ -117,7 +125,7 @@ const Batch=(()=>{
   function receiptHTML(r){
     const hash=/^0x[a-f0-9]{64}$/i.test(r.hash||'')?r.hash:'';
     const code=hash?(r.network||mode)==='base'?'<a href="https://sepolia.basescan.org/tx/'+hash+'" target="_blank" rel="noreferrer">'+hash+' ↗</a>':'<code>'+hash+'</code>':'';
-    return '<li><strong>'+h(r.label)+'</strong><span class="receipt-state">'+h(r.status||(mode==='local'?'Simulated':'Confirmed'))+'</span>'+(r.method?'<details><summary>Transaction details</summary><small>'+h(r.method)+'()</small><small>'+h(r.diff||'Ownership unchanged or unavailable')+'</small></details>':'')+(r.reason?'<small>'+h(r.reason)+'</small>':'')+code+'</li>';
+    return '<li><strong>'+h(r.label)+'</strong><span class="receipt-state">'+h(r.status||(mode==='local'?'Simulated':'Confirmed'))+'</span>'+(r.method?'<details><summary>Transaction details</summary><small>'+h(r.method)+(r.status==='Signed off-chain'?'':'()')+'</small><small>'+h(r.diff||'Ownership unchanged or unavailable')+'</small></details>':'')+(r.reason?'<small>'+h(r.reason)+'</small>':'')+code+'</li>';
   }
   function renderPanels(){
     const contract=chain?.loaded()||'';
@@ -137,5 +145,5 @@ const Batch=(()=>{
     let last=0;
     setInterval(()=>{const state=closed()?2:active&&active.deadline<=M.now()?1:0;if(last!==state&&!busy){last=state;render();}else tick();},1000);
   }
-  return {init,tick,comparison,renderPanels,closed,cutoff,propose,badge,swappable,pills,releaseFields,timeline,memberIntro,detailActions,loopSummary,receiptHTML};
+  return {init,tick,pendingSigned,comparison,renderPanels,closed,cutoff,propose,badge,swappable,pills,releaseFields,timeline,memberIntro,detailActions,loopSummary,receiptHTML};
 })();

@@ -46,6 +46,9 @@ function setupGallery(){
     wishes[role]=id-1;if(mode==='local'){local.wantRefs??={};local.wantRefs[role]=Shelf.referenceFor(id).c.id;}
     const best=Collection.matches();
     const ring=best.rings.find(ids=>ids.some((n,i)=>cards.find(c=>c.id===n).owner===role&&ids[(i+1)%ids.length]===id));
+    if(Batch.pendingSigned()){
+      $('cardDialog').close();goTo('exchange');render();save();say('Preference saved. Your signed proposal remains active.');return;
+    }
     const prev=active;
     let reusable=false;
     if(active&&ring&&ring.length===active.ids.length&&ring.every((id,i)=>id===active.ids[i])){

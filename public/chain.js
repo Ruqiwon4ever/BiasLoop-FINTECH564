@@ -24,6 +24,37 @@
     const actor=await provider.getSigner(), who=await actor.getAddress();
     let contract, origin=[], issuer, cutoff=0, ids=[], legacy=false, loadedAddress='';
     const startup=[];
+    const packets=new Map();
+    const packetKey=p=>JSON.stringify([p.ids,p.versions,p.deadline]);
+    const signedHolders=p=>[...(packets.get(packetKey(p))?.keys()||[])];
+    async function collectSignature(p,role){
+      const args=[p.ids,p.versions,p.deadline], key=packetKey(p);
+      if(mode!=='evm')throw Error('Off-chain classroom signing requires Browser EVM.');
+      const signer=origin[role],domain={name:'BiasLoop',version:'1',chainId:1337,verifyingContract:loadedAddress};
+      const types={ApproveSwap:[{name:'proposal',type:'bytes32'}]};
+      const value={proposal:await contract.proposalKey(...args)};
+      const signature=await raw.request({method:'eth_signTypedData_v4',params:[signer,ethers.TypedDataEncoder.getPayload(domain,types,value)]});
+      await contract.consentBySig.staticCall(...args,signature);
+      let packet=packets.get(key);
+      if(!packet){packet=new Map();packets.set(key,packet);}
+      packet.set(role,signature);
+    }
+    async function signedSettlement(p,preview=false){
+      const key=packetKey(p), packet=packets.get(key);
+      if(!packet || packet.size!==p.ids.length)throw Error('Waiting for all holders to sign. No transfer has been submitted.');
+      const args=[p.ids,p.versions,p.deadline,[...packet.values()]];
+      if(preview)return contract.settleSigned.staticCall(...args);
+      const receipt=await (await contract.settleSigned(...args)).wait();
+      packets.delete(key);
+      return receipt.hash;
+    }
+    async function finalizedLock(item){
+      const block=await provider.getBlock('finalized');
+      if(!block)return false;
+      const at={blockTag:block.number};
+      const [state,owner,rev]=await Promise.all([contract.status(item.id,at),contract.ownerOf(item.id,at),contract.revision(item.id,at)]);
+      return Number(state)===2 && Number(rev)===item.rev && owner.toLowerCase()===origin[item.owner].toLowerCase();
+    }
     async function attach(address){
       const code=await provider.getCode(address);
       const oldRuntime=ethers.sha256(code)==='0xc27b210158d54bb4890baa7714939b99ec63ec09f10b9c3d4730817010aaa7e7';
@@ -96,7 +127,7 @@
     async function checkSettlement(proposal){
       await contract.settle.staticCall(proposal.ids,proposal.versions,proposal.deadline);
     }
-    return {deploy,attach,open,snapshot,approveList,send,checkSettlement,who,raw,mode,startup,
+    return {deploy,attach,open,snapshot,approveList,send,checkSettlement,collectSignature,signedHolders,signedSettlement,finalizedLock,who,raw,mode,startup,
       ownerAddress:i=>origin[i]||null,loaded:()=>loadedAddress,cutoff:()=>cutoff,legacy:()=>legacy,size:()=>origin.length,
       holder:()=>index(who),isIssuer:()=>issuer?.toLowerCase()===who.toLowerCase(),
       address:async()=>contract?contract.getAddress():'',initialized:()=>origin.length>0};
