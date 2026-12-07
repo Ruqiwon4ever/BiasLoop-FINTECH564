@@ -1,0 +1,39 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const m=require('../public/model.js');
+const base=m.fresh(),p=m.proposal(base.cards,[1,2,3],1000);
+const doIt=(s,a,r,x)=>m.change(s,a,r,x,1001);
+test('pair and triple coverage share the same six wishes',()=>{
+  assert.equal(m.matches(base.cards,m.defaults,2).count,2);
+  assert.equal(m.matches(base.cards,m.defaults,3).count,5);
+});
+test('three consents deliver precisely the three desired items; no replay',()=>{
+  let s=base;for(let r=0;r<3;r++)s=doIt(s,'consent',r,p);
+  s=doIt(s,'settle',0,p);
+  assert.deepEqual(s.cards.map(c=>c.owner),[2,0,1,3,4,5]);
+  assert.throws(()=>doIt(s,'settle',0,p));assert.equal(m.matches(s.cards,m.defaults,3).count,2);
+});
+test('outsider, missing consent and withdrawal leave balances intact',()=>{
+  assert.throws(()=>doIt(base,'consent',4,p));
+  let s=doIt(base,'consent',0,p);assert.throws(()=>doIt(s,'settle',0,p));
+  s=doIt(s,'withdraw',0,1);assert.throws(()=>doIt(s,'consent',1,p));
+  assert.deepEqual(s.cards.map(c=>c.owner),base.cards.map(c=>c.owner));
+});
+test('claim and dispatch require correct roles, cannot be repeated',()=>{
+  assert.throws(()=>doIt(base,'claim',3,1));
+  let s=doIt(base,'claim',0,1);
+  assert.throws(()=>doIt(s,'claim',0,1));assert.throws(()=>doIt(s,'consent',0,p));
+  assert.throws(()=>doIt(s,'dispatch',1,1));
+  s=doIt(s,'dispatch',6,1);assert.equal(s.cards[0].status,3);assert.throws(()=>doIt(s,'dispatch',6,1));
+});
+test('expiry, duplicate holder and no wanted counterparty',()=>{
+  assert.throws(()=>m.change(base,'consent',0,p,p.deadline));
+  assert.throws(()=>m.current(base.cards,{...p,ids:[1,1,3]},1001));
+  assert.equal(m.matches(base.cards,Array(6).fill(6)).count,0);
+});
+test('alternative wishlist and pair settlement update the same inventory',()=>{
+  const wants=[1,0,6,6,6,6];assert.equal(m.matches(base.cards,wants).count,2);
+  const p2=m.proposal(base.cards,[1,2],1000);
+  const s=doIt(doIt(doIt(base,'consent',0,p2),'consent',1,p2),'settle',0,p2);
+  assert.deepEqual(s.cards.slice(0,2).map(x=>x.owner),[1,0]);assert.throws(()=>doIt(s,'claim',0,1));
+});

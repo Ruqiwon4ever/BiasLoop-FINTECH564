@@ -1,0 +1,18 @@
+{
+  "name": "biasloop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pre-shipment photocard rights exchange for a fictional six-card batch",
+  "scripts": {
+    "build": "node scripts/build.cjs",
+    "test": "node --test tests/model.test.cjs",
+    "test:evm": "node scripts/build.cjs && node --test tests/evm.test.cjs",
+    "start": "node scripts/serve.cjs"
+  },
+  "dependencies": {
+    "@openzeppelin/contracts": "5.0.2",
+    "ethers": "6.15.0",
+    "ganache": "7.9.2",
+    "solc": "0.8.30"
+  }
+}

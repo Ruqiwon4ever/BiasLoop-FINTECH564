@@ -1,0 +1,6 @@
+{
+  "framework": null,
+  "installCommand": "npm install --no-audit --no-fund",
+  "buildCommand": "npm test && npm run test:evm",
+  "outputDirectory": "dist"
+}

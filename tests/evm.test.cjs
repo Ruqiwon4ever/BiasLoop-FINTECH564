@@ -1,0 +1,43 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const ganache=require('ganache');
+const {ethers}=require('ethers');
+const artifact=require('../dist/contract.json');
+test('EVM issuance, consent, atomic settlement, revocation, dispatch and replay rules',async()=>{
+  const rpc=ganache.provider({logging:{quiet:true},chain:{hardfork:'shanghai'},wallet:{totalAccounts:7}});
+  try{
+    const provider=new ethers.BrowserProvider(rpc);provider.pollingInterval=100;
+    const [admin,...wallets]=await provider.listAccounts();
+    const holders=await Promise.all(wallets.map(s=>s.getAddress()));
+    const contract=await new ethers.ContractFactory(artifact.abi,artifact.bytecode,admin).deploy();
+    await contract.waitForDeployment();
+    assert.equal((await provider.getCode(await contract.getAddress())).toLowerCase(),artifact.runtime.toLowerCase());
+    await assert.rejects(contract.connect(wallets[0]).openBatch.staticCall(holders));
+    await (await contract.openBatch(holders)).wait();
+    await assert.rejects(contract.openBatch.staticCall(holders));
+    const time=(await provider.getBlock('latest')).timestamp;
+    const p=[[1,2,3],[1,1,1],time+3600];
+    await assert.rejects(contract.connect(wallets[5]).consent.staticCall(...p));
+    await assert.rejects(contract.connect(wallets[0]).consent.staticCall(p[0],p[1],time));
+    for(let i=0;i<2;i++)await (await contract.connect(wallets[i]).consent(...p)).wait();
+    await assert.rejects(contract.settle.staticCall(...p));
+    assert.equal(await contract.ownerOf(1),holders[0]);
+    await (await contract.connect(wallets[2]).consent(...p)).wait();
+    await (await contract.settle(...p)).wait();
+    assert.deepEqual(await Promise.all([1,2,3].map(id=>contract.ownerOf(id))),[holders[2],holders[0],holders[1]]);
+    await assert.rejects(contract.settle.staticCall(...p));
+    await assert.rejects(contract.connect(wallets[2]).transferFrom.staticCall(holders[2],holders[0],1));
+    const pair=[[4,5],[1,1],time+3700];
+    for(const i of [3,4])await (await contract.connect(wallets[i]).consent(...pair)).wait();
+    await (await contract.connect(wallets[3]).withdraw(4)).wait();
+    await assert.rejects(contract.settle.staticCall(...pair));
+    assert.equal(await contract.ownerOf(4),holders[3]);
+    await assert.rejects(contract.connect(wallets[0]).claim.staticCall(1));
+    await (await contract.connect(wallets[2]).claim(1)).wait();
+    await assert.rejects(contract.connect(wallets[2]).claim.staticCall(1));
+    await assert.rejects(contract.connect(wallets[2]).dispatch.staticCall(1));
+    await (await contract.dispatch(1)).wait();
+    assert.equal(await contract.status(1),3n);
+    await assert.rejects(contract.dispatch.staticCall(1));
+  }finally{await rpc.disconnect();}
+});

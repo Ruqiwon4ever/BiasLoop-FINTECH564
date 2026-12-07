@@ -1,1 +1,52 @@
-# BiasLoop-FINTECH564
+# BiasLoop
+
+A classroom prototype for exchanging the right to receive one identified photocard before a shared warehouse ships it. The six claim IDs, holders, wishes and inventory are fictional. Member names identify the sample cards. No organizer or artist is affiliated with this prototype.
+
+**Live project:** https://biasloop-fintech564.vercel.app/
+
+**Repository:** https://github.com/Ruqiwon4ever/BiasLoop-FINTECH564
+
+The production build passed six model tests and one Solidity/EVM integration test. The browser EVM was also used from the public website to obtain three approvals, atomically settle claims #001–#003, claim #001 as its new holder, and mark it dispatched as the warehouse. Public Base Sepolia mode is available for a funded test wallet; the classroom verification used the isolated browser chain.
+
+## Try the exchange
+
+1. Open the app. The walkthrough needs no wallet. Compare **Pairs only** (2 of 6) with **Pairs + triples** (5 of 6). These are possible matches in this sample.
+2. Review the three-person loop. Choose Ari, Bo, and Cam in the role selector, approving once as each. Settle the loop. Claim #002 now belongs to Ari, #003 to Bo and #001 to Cam.
+3. Open **Claims & dispatch** as Ari and claim #002. Select **Warehouse** to dispatch it. The original holder can no longer claim it.
+4. To test a failure, reset under **Network & receipts**. Approve a proposal, withdraw as one of its holders, and review the inventory. No card moves. Change a wish to see the matcher recompute.
+
+## Local development
+
+Node 22 LTS and npm with registry access for the full EVM build. The local walkthrough runs without packages.
+
+```sh
+node --test tests/model.test.cjs
+node scripts/serve.cjs
+```
+
+Open http://localhost:4173. For the Solidity build and EVM integration test:
+
+```sh
+npm install
+npm run test:evm
+npm start
+```
+
+The build compiles contracts/BiasLoop.sol with Solidity 0.8.30 and OpenZeppelin ERC-721. It writes the ABI, deployment bytecode, runtime, ethers and browser Ganache bundle to dist. Use **Network & receipts → Start browser EVM** to deploy the contract and six claims to a fresh, isolated Ethereum-compatible chain. Wallet roles can be switched in this classroom mode. Its receipts are temporary. Refreshing opens the local walkthrough again.
+
+## Public deployment
+
+1. Push the repository contents to a GitHub repository. Include contracts, scripts, public, tests, package.json and vercel.json at its root.
+2. Import the repository into Vercel. Root directory is the repository root. Use framework **Other** and output **dist**. vercel.json sets the build command to run both the model tests and the EVM integration test, compiling the Solidity contract along the way. No API key, private key or database environment variable is needed.
+3. Confirm the production URL works while signed out. Check both the default walkthrough and browser EVM. A successful web deployment alone does not create a public blockchain contract.
+4. For a public contract, connect an Ethereum wallet on **Base Sepolia (84532)** with test ETH. Choose **Deploy contract** and then issue to six distinct test holder addresses. One deployment represents a single six-card batch. Only the deployer can issue once and later dispatch. Retain the contract address.
+5. Each participant can load the contract or use the same URL with `?contract=0x...`. Review the loop, copy the proposal link, and share it with its other owners to approve the exact same card IDs, revisions and deadline. Public testnet actions require the corresponding wallet and test gas. The final transaction can be relayed by any signer after all approvals.
+6. Verify the three owners and the transaction receipt on the explorer. The browser session log lists locally submitted actions. The contract events supply the public history. Enter the **production Vercel URL** in Canvas Deployment. Include the verified GitHub and production URLs in the independently written paper.
+
+## Architecture and boundaries
+
+- The matcher searches two- and three-card cycles and selects a disjoint set covering the largest number of holders in the six-person batch. Each role prefers one exact variant. A simulated warehouse stores the already verified inventory.
+- The app keeps wishes in the browser; on a public network the shared proposal specifies the exact offered and requested items. There is no shared production wish-list database. The project has no real customer addresses, checkout, bank accounts, escrow, lottery, or physical delivery integration.
+- Contract storage records the issuer, original/current holders, item state and revision. The chain, contract address, ordered items, revisions and expiry bind each consent. The contract checks all consents before rotating ownership in one transaction. Revision changes invalidate older consents. Restricted ERC-721 transfers, one-time claim locks and one-time dispatch enforce the physical workflow.
+- A production organizer would also need a private order and shipping system to verify eligibility, inventory and final delivery. A recorded dispatch is an issuer attestation.
+- Local walkthrough confirmations simulate permission. Public testnet confirmations are wallet transactions. Browser EVM runs the same Solidity bytecode using generated local test accounts.
