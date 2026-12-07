@@ -6,13 +6,13 @@ A classroom prototype for exchanging the right to receive one identified photoca
 
 **Repository:** https://github.com/Ruqiwon4ever/BiasLoop-FINTECH564
 
-The production build passed eight model and archive checks and one Solidity/EVM integration test. The browser EVM was also used from the public website to obtain three approvals, atomically settle claims #001–#003, claim #001 as its new holder, and mark it dispatched as the warehouse. Public Base Sepolia mode is available for a funded test wallet; the classroom verification used the isolated browser chain.
+The deployment runs the model, archive and Solidity/EVM integration tests. The browser EVM was also used from the public website to obtain three approvals, atomically settle claims #001–#003, claim #001 as its new holder, and mark it dispatched as the warehouse. Public Base Sepolia mode is available for a funded test wallet; the classroom verification used the isolated browser chain.
 
 ## Try the exchange
 
 1. In **Card catalog**, choose a group or search for **S07**. Open NaKyoung’s member page, choose an album item, and open its full preview. The issued item offers **Review exchange claim**; the other references can be saved to the current collector’s owned or wanted list. For a direct route, open **Exchange** and click **Choose wanted card** to select an edition. With the default wishes, compare **Pairs only** (2 of 6) and **Pairs + triples** (5 of 6).
 2. Review the three-person loop. Choose Ari, Bo, and Cam in the role selector, approving once as each. Settle the loop. Claim #002 now belongs to Ari, #003 to Bo and #001 to Cam.
-3. Open **Claims & dispatch** as Ari and claim #002. Select **Warehouse** to dispatch it. The original holder can no longer claim it.
+3. Open **MY BOX** as Ari and claim #002. Select **Warehouse** to dispatch it. The original holder can no longer claim it.
 4. To test a failure, reset under **Network & receipts**. Approve a proposal, withdraw as one of its holders, and review the inventory. No card moves. Change a wish to see the matcher recompute.
 
 ## Local development
@@ -57,4 +57,12 @@ The build compiles contracts/BiasLoop.sol with Solidity 0.8.30 and OpenZeppelin 
 
 ## Browse and select a card
 
-Card catalog opens a filterable image archive with internal member and release pages. Each entry credits its source. Four older entries link to the source member index. Owned and wanted marks belong to the active collector's binder on this device. Use Exchange to choose a particular stored copy and a desired edition. In Local walkthrough, a catalog selection can add a simulated copy to the current collector's inventory. Multiple collectors may have different copies of an edition. Only selected, stored copies can be matched. Claims shows the active collector's inventory, while Warehouse sees locked items awaiting dispatch. Adding an item to a binder or a local simulation never issues a public claim. Browser EVM and Base Sepolia operate exclusively on the six issued contract claims.
+Card catalog opens a filterable image archive with internal member and release pages. Each entry credits its source. Four older entries link to the source member index. Owned and wanted marks belong to the active collector's binder on this device. Use Exchange to choose a particular stored copy and a desired edition. In Local walkthrough, a catalog selection can add a simulated copy to the current collector's inventory. Multiple collectors may have different copies of an edition. Only selected, stored copies can be matched. Claims shows the active collector's inventory, while Warehouse sees locked items awaiting dispatch. Adding an item to a binder or a local simulation never issues a public claim. EVM modes operate exclusively on claims issued by the attached contract.
+
+## Member-to-contract walkthrough
+
+Open a member’s card and choose **Try a 3-way swap with this edition**. The browser deploys a fresh private Solidity contract, issues three ERC-721 claims to three test signers and records the exact catalog identifiers on-chain. The selected edition is claim 2, initially offered to Ari. The two companions are selected from different members of the same group, preferring the same release. A clearly identified sticker, print, postcard or other non-photocard can still be saved to the binder. Displayed channel and version labels use catalog evidence, with missing fields marked unlisted.
+
+Each new batch enforces a 48-hour exchange window starting at issuance. Each proposal is valid for at most one hour in the UI and ends no later than batch cutoff. A holder may redeem after cutoff. A redemption locks an item immediately. Physical inspection, condition, delivery and after-sales evidence remain warehouse responsibilities.
+
+**Check settlement eligibility** is a read-only EVM call in contract modes. The activity panel distinguishes a failed check, a declined wallet action, a mined revert and a confirmed transaction. The MY BOX receipt list covers the selected role’s actions observed in this session. Browser EVM receipts and addresses are private to that temporary chain. BaseScan links appear only for a loaded Base Sepolia contract or actual public transaction hash. The previous six-claim contract runtime can still be attached and its original proposal deadlines remain in force.

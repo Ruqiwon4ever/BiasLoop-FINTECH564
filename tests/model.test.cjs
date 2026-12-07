@@ -46,3 +46,11 @@ test('selecting one copy limits offers and still matches the exact wanted editio
   const locked=cards.map(c=>c.id===8?{...c,status:2}:c);
   assert.equal(m.matches(locked,wants,2,{0:8}).count,0);
 });
+
+test('local offers end at the same persisted batch cutoff and redemption stays open',()=>{
+  const s=m.fresh(1000),end=s.cutoff;
+  const offer=m.proposal(s.cards,[1,2,3],end-100,end);
+  assert.equal(end,1000+48*3600);assert.equal(offer.deadline,end);
+  assert.throws(()=>m.change(s,'consent',0,offer,end),/window closed/);
+  assert.equal(m.change(s,'claim',0,1,end+100).cards[0].status,2);
+});

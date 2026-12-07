@@ -9,6 +9,7 @@ const Collection = (() => {
     return mode==='local' && local.wantRefs?.[owner] ? Shelf.byId(local.wantRefs[owner]) : Shelf.referenceFor(wishes[owner]+1);
   }
   function matches() {
+    if(Batch.closed())return {rings:[],count:0};
     const offers={}, desires=[...wishes];
     for(let i=0;i<M.aliases.length;i++){
       offers[i]=holding(i)?.id;
@@ -20,26 +21,26 @@ const Collection = (() => {
   }
   function pairCard(ref,label,action,extra=''){
     const attrs=action || '';
-    return '<button class="pair-item" '+attrs+'><span class="pair-img">'+(ref?Shelf.front(ref.m,ref.c,true):'<span class="empty-slot">＋</span>')+'</span><span class="pair-copy"><small>'+h(label)+'</small><strong>'+h(ref?.m.name||'Choose a card')+'</strong><span>'+h(ref?.c.album||'Browse available cards')+'</span>'+(ref?'<span class="edition">'+h(ref.c.variant)+'</span>':'')+extra+'</span></button>';
+    return '<button class="pair-item" '+attrs+'><span class="pair-img">'+(ref?Shelf.front(ref.m,ref.c,true):'<span class="empty-slot">＋</span>')+'</span><span class="pair-copy"><small>'+h(label)+'</small><strong>'+h(ref?.m.name||'Choose a card')+'</strong><span>'+h(ref?.c.album||'Browse available cards')+'</span>'+(ref?'<span class="edition">'+h(ref.c.variant)+'</span>'+Batch.pills(ref.c):'')+extra+'</span></button>';
   }
   function renderPair(){
     if(!collector()){$('visualPair').innerHTML='';return;}
     const give=holding(),take=wanted(),a=give?Shelf.referenceFor(give.id):null;
-    $('visualPair').innerHTML='<div class="trade-pics">'+pairCard(a,'My holding','data-pick="holding"','<b class="choose-card">Choose holding</b>')+'<span class="swap-arrow" aria-hidden="true">⇄</span>'+pairCard(take,'My wanted card','data-pick="wanted"','<b class="choose-card">Choose wanted card</b>')+'</div>';
+    $('visualPair').innerHTML='<div class="trade-pics">'+pairCard(a,'My holding',(Batch.closed()?'disabled':'data-pick="holding"'),'<b class="choose-card">Choose holding</b>')+'<span class="swap-arrow" aria-hidden="true">⇄</span>'+pairCard(take,'My wanted card',(Batch.closed()?'disabled':'data-pick="wanted"'),'<b class="choose-card">Choose wanted card</b>')+'</div>';
   }
   function renderStock(){
     const staff=role===6, list=cards.filter(c=>staff?c.status===2:c.owner===role);
-    $('stockTitle').textContent=staff?'Dispatch queue':'My claims';
+    $('stockTitle').textContent=staff?'Warehouse dispatch queue':'MY BOX';
     $('stockHelp').textContent=staff?'Choose a locked claim to record its simulated dispatch.':'Review your card and edition. Claiming it for shipping closes it to further swaps.';
     $('stock').innerHTML=list.map(item=>{
       const ref=Shelf.referenceFor(item.id);if(!ref)return '';
       const {m,c}=ref, act=item.status===1?button('Claim for shipping','claim',item.id,false,'primary'):staff?button('Mark dispatched','dispatch',item.id,false,'primary'):'';
-      return '<article class="cardbox my-claim"><button class="claim-preview" aria-label="View '+h(m.name)+' card" data-open-card="'+item.id+'">'+Shelf.front(m,c,true)+'</button><div class="claim-copy"><p class="eyebrow">'+h(m.group.name)+' · '+h(m.name)+'</p><h3>'+h(c.album)+'</h3><p>'+h(c.variant)+'</p><div class="claim-status"><span class="tag">'+M.states[item.status]+'</span><small>Claim #'+String(item.id).padStart(3,'0')+'</small></div>'+act+'</div></article>';
+      return '<article class="cardbox my-claim"><button class="claim-preview" aria-label="View '+h(m.name)+' card" data-open-card="'+item.id+'">'+Shelf.front(m,c,true)+'</button><div class="claim-copy"><p class="eyebrow">'+h(m.group.name)+' · '+h(m.name)+'</p><h3>'+h(c.album)+'</h3><p>'+h(c.variant)+'</p><div class="claim-status"><span class="tag">'+M.states[item.status]+'</span><small>Claim #'+String(item.id).padStart(3,'0')+'</small></div>'+(!staff&&item.status===1&&!Batch.closed()?'<button data-box-offer="'+item.id+'">Offer this claim</button>':'')+act+'<p class="dispatch-note">One redemption locks this claim against future transfers. The warehouse verifies the physical item and handles delivery or damage evidence off-chain.</p></div></article>';
     }).join('')||'<p class="empty">'+(staff?'No claims are waiting for dispatch.':role<0?'Connect a registered holder wallet to see its claims.':'You have no issued claims in this batch.')+'</p>';
   }
   let side='',scope='';
   function picker(modeSide) {
-    if(!collector())return;
+    if(!collector()||Batch.closed())return;
     side=modeSide;scope=side==='holding'?'mine':'all';
     $('pickSearch').value='';$('pickPage').value='1';$('pickTitle').textContent=side==='holding'?'Choose my holding':'Choose my wanted card';
     $('pickHelp').textContent=side==='holding'?(mode==='local'?'Select a stored claim or use a catalog card as a new simulated holding. Each added copy stays in this walkthrough.':'Only stored claims belonging to your current account can be offered.'):(mode==='local'?'Select the exact edition. A loop becomes available when another participant offers a matching copy.':'Choose another stored claim in this batch.');
@@ -90,7 +91,7 @@ const Collection = (() => {
       if(!item)return;wishes[role]=item.id-1;
     }
     const ring=matches().rings.find(ids=>ids.includes(holding()?.id));
-    if(!active||!ring||active.ids.join()!==ring.join()){active=ring?M.proposal(cards,ring):null;votes=[];}
+    if(!active||!ring||active.ids.join()!==ring.join()){active=ring?Batch.propose(ring):null;votes=[];}
     $('pickDialog').close();save();render();
     say(ring?'Matching loop available. Review the exact cards before approving.':'Selection saved. Waiting for a compatible offer in this batch.');
     if(mode!=='local')task(async()=>{await sync();});

@@ -10,6 +10,10 @@ contract BiasLoop is ERC721 {
     address public issuer;
     bool public opened;
     address[6] public originalHolders;
+    uint64 public swapCutoff;
+    uint8 public batchSize;
+    mapping(uint256 => string) public catalogId;
+    event BatchOpened(uint8 size, uint64 swapCutoff);
     mapping(uint256 => Status) public status;
     mapping(uint256 => uint64) public revision;
     mapping(bytes32 => mapping(address => bool)) public approvedLoop;
@@ -24,17 +28,37 @@ contract BiasLoop is ERC721 {
     constructor() ERC721("BiasLoop demo claim", "LOOP") { issuer = msg.sender; }
 
     function openBatch(address[6] calldata holders) external {
+        _begin(6);
+        for (uint256 i; i < 6; ++i) _issue(i, holders[i]);
+    }
+
+    function openMemberBatch(address[3] calldata holders, string[3] calldata editions) external {
+        _begin(3);
+        for (uint256 i; i < 3; ++i) {
+            require(bytes(editions[i]).length > 0 && bytes(editions[i]).length <= 64, "edition required");
+            for (uint256 j; j < i; ++j)
+                require(keccak256(bytes(editions[i])) != keccak256(bytes(editions[j])), "duplicate edition");
+            catalogId[i + 1] = editions[i];
+            _issue(i, holders[i]);
+        }
+    }
+
+    function _begin(uint8 size) private {
         require(msg.sender == issuer && !opened, "issuer or already opened");
         opened = true;
-        for (uint256 i; i < 6; ++i) {
-            require(holders[i] != address(0), "zero holder");
-            for (uint256 j; j < i; ++j) require(holders[i] != holders[j], "duplicate holder");
-            uint256 item = i + 1;
-            originalHolders[i] = holders[i];
-            status[item] = Status.Stored;
-            revision[item] = 1;
-            _mint(holders[i], item);
-        }
+        batchSize = size;
+        swapCutoff = uint64(block.timestamp + 48 hours);
+        emit BatchOpened(size, swapCutoff);
+    }
+
+    function _issue(uint256 index, address holder) private {
+        require(holder != address(0), "zero holder");
+        for (uint256 j; j < index; ++j) require(originalHolders[j] != holder, "duplicate holder");
+        uint256 item = index + 1;
+        originalHolders[index] = holder;
+        status[item] = Status.Stored;
+        revision[item] = 1;
+        _mint(holder, item);
     }
 
     function proposalKey(uint256[] calldata items, uint64[] calldata versions, uint64 deadline)
@@ -48,6 +72,7 @@ contract BiasLoop is ERC721 {
     {
         uint256 n = items.length;
         require((n == 2 || n == 3) && versions.length == n, "loop length");
+        require(opened && block.timestamp < swapCutoff && deadline <= swapCutoff, "swap window closed");
         require(block.timestamp < deadline && deadline <= block.timestamp + 1 days, "deadline");
         holders = new address[](n);
         for (uint256 i; i < n; ++i) {

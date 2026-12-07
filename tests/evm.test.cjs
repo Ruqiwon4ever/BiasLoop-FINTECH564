@@ -41,3 +41,33 @@ test('EVM issuance, consent, atomic settlement, revocation, dispatch and replay 
     await assert.rejects(contract.dispatch.staticCall(1));
   }finally{await rpc.disconnect();}
 });
+
+test('edition-bound member batch enforces its warehouse cutoff while preserving redemption',async()=>{
+  const rpc=ganache.provider({logging:{quiet:true},chain:{hardfork:'shanghai'},wallet:{totalAccounts:4}});
+  try{
+    const provider=new ethers.BrowserProvider(rpc);provider.pollingInterval=100;
+    const [admin,...fans]=await provider.listAccounts();
+    const holders=await Promise.all(fans.map(f=>f.getAddress()));
+    const c=await new ethers.ContractFactory(artifact.abi,artifact.bytecode,admin).deploy();
+    await c.waitForDeployment();
+    const refs=['ahyeon-edition','ruka-edition','asa-edition'];
+    await assert.rejects(c.connect(fans[0]).openMemberBatch.staticCall(holders,refs));
+    await assert.rejects(c.openMemberBatch.staticCall(holders,[refs[0],refs[0],refs[2]]));
+    const receipt=await (await c.openMemberBatch(holders,refs)).wait();
+    const opened=(await provider.getBlock(receipt.blockNumber)).timestamp;
+    const end=Number(await c.swapCutoff());
+    assert.equal(end-opened,48*3600);assert.equal(await c.batchSize(),3n);
+    assert.deepEqual(await Promise.all([1,2,3].map(i=>c.catalogId(i))),refs);
+    await assert.rejects(c.openMemberBatch.staticCall(holders,refs));
+    const plan=[[1,2,3],[1,1,1],opened+3600];
+    for(const signer of fans)await (await c.connect(signer).consent(...plan)).wait();
+    await (await c.settle(...plan)).wait();
+    assert.equal(await c.ownerOf(2),holders[0]);assert.equal(await c.catalogId(2),refs[1]);
+    await rpc.request({method:'evm_increaseTime',params:[48*3600+1]});await rpc.request({method:'evm_mine',params:[]});
+    const late=[[1,2,3],[2,2,2],end+900];
+    await assert.rejects(c.connect(fans[0]).consent.staticCall(...late),/swap window closed/);
+    await assert.rejects(c.settle.staticCall(...late),/swap window closed/);
+    await (await c.connect(fans[0]).claim(2)).wait();await (await c.dispatch(2)).wait();
+    await assert.rejects(c.connect(fans[0]).claim.staticCall(2));assert.equal(await c.status(2),3n);
+  }finally{await rpc.disconnect();}
+});

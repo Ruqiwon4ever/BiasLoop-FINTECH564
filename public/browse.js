@@ -33,7 +33,7 @@ const Gallery=(()=>{
     options('fTag',tags.map(t=>[t[0],t[0]]),tag,'All card types');
     $('fList').value=status;$('catalogQuery').value=term;
     const tagged=tags.find(t=>t[0]===tag);
-    let rows=subset.filter(({m,c})=>(!album||c.album===album)&&(!tagged||tagged[1].test(c.variant+' '+c.kind))&&(!status||b[status]?.includes(c.id))&&term.toLowerCase().trim().split(/\s+/).every(s=>searchable(m,c).includes(s)));
+    let rows=subset.filter(({m,c})=>(!album||c.album===album)&&(!tagged||tagged[1].test(c.variant+' '+c.kind))&&(!status||(status==='live'?Batch.swappable(c.id):b[status]?.includes(c.id)))&&term.toLowerCase().trim().split(/\s+/).every(s=>searchable(m,c).includes(s)));
     // Alternate between artists on the unfiltered shelf.
     if(!group&&!member&&!album&&!term&&!tag&&!status){
       const queues=groupData.map(g=>rows.filter(r=>r.m.group===g));rows=[];
@@ -44,8 +44,8 @@ const Gallery=(()=>{
     $('browsePrev').disabled=page<=1;$('browseNext').disabled=page>=pages;
     $('browsePrev').onclick=()=>{set('page',String(page-1));$('collectionDesk').scrollIntoView({block:'start'});};$('browseNext').onclick=()=>{set('page',String(page+1));$('collectionDesk').scrollIntoView({block:'start'});};
     $('resultsGrid').innerHTML=rows.slice((page-1)*PAGE,page*PAGE).map(({m,c})=>{
-      const collector=role>=0&&role<6,pills=tags.filter(t=>t[1].test(c.variant+' '+c.kind)).slice(0,2).map(t=>t[0]);
-      return '<article class="record"><button class="scan" data-ref="'+c.id+'" aria-label="View '+h(m.name)+' · '+h(c.album)+' · '+h(c.variant)+'">'+Shelf.front(m,c)+'</button><div class="record-copy"><a class="record-member" href="'+memberURL(m)+'">'+h(m.group.name)+' / '+h(m.name)+'</a><h3><a href="'+albumURL(m,c)+'">'+h(c.album)+'</a></h3><p>'+h(c.variant)+'</p><div class="card-tags">'+(pills.length?pills:[c.kind]).map(t=>'<span>'+h(t)+'</span>').join('')+'</div></div>'+(collector?'<div class="mark-bar">'+['own','want'].map(k=>'<button data-mark="'+k+'" data-item="'+c.id+'" aria-pressed="'+b[k].includes(c.id)+'">'+(b[k].includes(c.id)?'✓ ':'+ ')+(k==='own'?'Owned':'Wanted')+'</button>').join('')+'</div>':'')+'</article>';
+      const collector=role>=0&&role<6;
+      return '<article class="record"><button class="scan" data-ref="'+c.id+'" aria-label="View '+h(m.name)+' · '+h(c.album)+' · '+h(c.variant)+'">'+Shelf.front(m,c)+'</button><div class="record-copy"><a class="record-member" href="'+memberURL(m)+'">'+h(m.group.name)+' / '+h(m.name)+'</a><h3><a href="'+albumURL(m,c)+'">'+h(c.album)+'</a></h3><p>'+h(c.variant)+'</p>' + Batch.pills(c) + '</div>'+(collector?'<div class="mark-bar">'+['own','want'].map(k=>'<button data-mark="'+k+'" data-item="'+c.id+'" aria-pressed="'+b[k].includes(c.id)+'">'+(b[k].includes(c.id)?'✓ ':'+ ')+(k==='own'?'Owned':'Wanted')+'</button>').join('')+'</div>':'')+'</article>';
     }).join('')||'<p class="empty">No cards match these filters. <a href="#catalog">Clear filters</a></p>';
   }
   function init(){

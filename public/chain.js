@@ -5,7 +5,7 @@
     s.onerror=()=>{s.remove();fail(Error('Chain assets are available after npm run build. The local walkthrough is ready.'));};
     document.head.append(s);
   });
-  async function prepare(mode){
+  async function prepare(mode, editions=null){
     if(!root.ethers) await load('ethers.js');
     const response=await fetch('contract.json');
     if(!response.ok) throw Error('Compiled contract is missing. Run the project build.');
@@ -22,18 +22,27 @@
     }
     const provider=new ethers.BrowserProvider(raw);provider.pollingInterval=250;
     const actor=await provider.getSigner(), who=await actor.getAddress();
-    let contract, origin=[], issuer;
+    let contract, origin=[], issuer, cutoff=0, ids=[], legacy=false, loadedAddress='';
+    const startup=[];
     async function attach(address){
       const code=await provider.getCode(address);
-      if(code.toLowerCase()!==artifact.runtime.toLowerCase()) throw Error('This address does not contain this exact BiasLoop contract.');
-      contract=new ethers.Contract(address,artifact.abi,actor);
-      issuer=await contract.issuer();
-      origin=(await contract.opened())?await Promise.all(Array.from({length:6},(_,i)=>contract.originalHolders(i))):[];
+      const oldRuntime=ethers.sha256(code)==='0xc27b210158d54bb4890baa7714939b99ec63ec09f10b9c3d4730817010aaa7e7';
+      if(!oldRuntime && code.toLowerCase()!==artifact.runtime.toLowerCase())throw Error('No matching BiasLoop contract at this address.');
+      const next=new ethers.Contract(address,artifact.abi,actor);
+      const [admin,opened]=await Promise.all([next.issuer(),next.opened()]);
+      const n=opened?(oldRuntime?6:Number(await next.batchSize())):0;
+      const indices=Array.from({length:n},(_,i)=>i);
+      const [owners,refs,end]=await Promise.all([
+        Promise.all(indices.map(i=>next.originalHolders(i))),
+        oldRuntime?[]:Promise.all(indices.map(i=>next.catalogId(i+1))),
+        oldRuntime?0:next.swapCutoff()
+      ]);
+      contract=next;issuer=admin;origin=owners;ids=refs;cutoff=Number(end);legacy=oldRuntime;loadedAddress=address;
     }
     async function deploy(){
       const factory=new ethers.ContractFactory(artifact.abi,artifact.bytecode,actor);
       const c=await factory.deploy();await c.waitForDeployment();
-      const addr=await c.getAddress();await attach(addr);return addr;
+      const addr=await c.getAddress();await attach(addr);startup.push({label:'Contract deployed',hash:c.deploymentTransaction().hash,status:'Confirmed',who:[]});return addr;
     }
     async function open(holders){
       if(holders.length!==6 || holders.some(a=>!ethers.isAddress(a)||a.toLowerCase()===ethers.ZeroAddress) || new Set(holders.map(x=>x.toLowerCase())).size!==6) throw Error('Enter six distinct, nonzero test wallet addresses.');
@@ -42,14 +51,21 @@
     }
     if(mode==='evm'){
       const signers=await provider.listAccounts();
-      await deploy();await open(await Promise.all(signers.slice(1,7).map(s=>s.getAddress())));
+      await deploy();
+      const owners=await Promise.all(signers.slice(1,editions?4:7).map(s=>s.getAddress()));
+      let hash;
+      if(editions){
+        hash=(await (await contract.openMemberBatch(owners,editions)).wait()).hash;
+        await attach(loadedAddress);
+      }else hash=await open(owners);
+      startup.push({label:owners.length+' warehouse demo claims issued',hash,status:'Confirmed',who:owners.map((_,i)=>i)});
     }
     const index=a=>origin.findIndex(x=>x.toLowerCase()===a.toLowerCase());
     async function snapshot(){
       if(!contract || !origin.length) return [];
-      return Promise.all(Array.from({length:6},async(_,i)=>{
+      return Promise.all(Array.from({length:origin.length},async(_,i)=>{
         const id=i+1, [owner,rev,status]=await Promise.all([contract.ownerOf(id),contract.revision(id),contract.status(id)]);
-        return {id,owner:index(owner),rev:Number(rev),status:Number(status)};
+        return {id,refId:ids[i]||null,owner:index(owner),rev:Number(rev),status:Number(status)};
       }));
     }
     async function approveList(p,cards){
@@ -66,9 +82,13 @@
       const tx=['settle','consent'].includes(action)?await api[action](arg.ids,arg.versions,arg.deadline):await api[action](arg);
       return (await tx.wait()).hash;
     }
-    return {deploy,attach,open,snapshot,approveList,send,who,raw,mode,
+    async function checkSettlement(proposal){
+      await contract.settle.staticCall(proposal.ids,proposal.versions,proposal.deadline);
+    }
+    return {deploy,attach,open,snapshot,approveList,send,checkSettlement,who,raw,mode,startup,
+      loaded:()=>loadedAddress,cutoff:()=>cutoff,legacy:()=>legacy,size:()=>origin.length,
       holder:()=>index(who),isIssuer:()=>issuer?.toLowerCase()===who.toLowerCase(),
-      address:async()=>contract?contract.getAddress():'',initialized:()=>origin.length===6};
+      address:async()=>contract?contract.getAddress():'',initialized:()=>origin.length>0};
   }
   root.BiasChain={prepare};
 })(globalThis);

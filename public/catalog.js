@@ -51,7 +51,7 @@ function setupGallery(){
     if(active&&ring&&ring.length===active.ids.length&&ring.every((id,i)=>id===active.ids[i])){
       try{M.current(cards,active);reusable=true;}catch{}
     }
-    if(ring&&!reusable)active=M.proposal(cards,ring);
+    if(ring&&!reusable)active=Batch.propose(ring);
     if(!ring)active=null;
     if(active!==prev)votes=[];
     $('cardDialog').close();goTo('exchange');render();save();
@@ -59,7 +59,7 @@ function setupGallery(){
     say(ring?'Your wanted card is saved. Review the matching loop before approving.':'Wanted card saved. No matching loop for this card under the current rule.');
   };
 }
-function goTo(tab){const key=tab==='inventory'?'claims':tab;showTab(tab);if(location.hash!=='#'+key)location.hash=key;$('workspace').scrollIntoView({block:'start'});}
+function goTo(tab){const key=tab==='inventory'?'my-box':tab;showTab(tab);if(location.hash!=='#'+key)location.hash=key;$('workspace').scrollIntoView({block:'start'});}
 function renderGallery(){
   const search=$('cardSearch').value.trim().toLowerCase();
   const filter=$('cardFilter').value;
@@ -77,7 +77,7 @@ function renderGallery(){
 }
 function showDetail(id){
   const item=cards.find(c=>c.id===id),ref=Shelf.referenceFor(id);if(!item||!ref)return;
-  const {m,c}=ref,allowed=role>=0&&role<6&&item.owner!==role&&item.status===1;
+  const {m,c}=ref,allowed=!Batch.closed()&&role>=0&&role<6&&item.owner!==role&&item.status===1;
   $('detailBody').innerHTML='<div class="detail"><figure class="front album-front">'+Shelf.front(m,c,true)+'</figure><div class="detailtext"><p class="eyebrow">'+h(m.group.name)+' / '+h(m.name)+'</p><h2 id="detailName">'+h(c.album)+'</h2><p>'+h(c.variant)+'</p><p>Claim #'+String(id).padStart(3,'0')+' · '+M.states[item.status]+'</p>'+(allowed?'<button class="primary" data-want="'+id+'">Want this card · Find a swap</button>':'')+'<p><a target="_blank" rel="noreferrer" href="'+h(c.source)+'">View this edition’s source ↗</a></p></div></div>';
 }
 function openCard(id){$('cardDialog').dataset.item=String(id);showDetail(id);$('cardDialog').showModal();}

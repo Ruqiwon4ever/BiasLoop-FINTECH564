@@ -5,8 +5,8 @@
   const defaults = [1,2,0,4,3,6];
   const states = ['Unissued','In storage','Claim locked','Dispatched'];
   const now = () => Math.floor(Date.now()/1000);
-  function fresh() {
-    return {cards:aliases.map((_,i)=>({id:i+1,owner:i,rev:1,status:1})), approvals:{}, log:[]};
+  function fresh(time=now()) {
+    return {cutoff:time+48*3600,cards:aliases.map((_,i)=>({id:i+1,owner:i,rev:1,status:1})), approvals:{}, log:[]};
   }
   // A ring is ordered by who wants the next card. Search every disjoint combination.
   function matches(cards, wishes, maxSize=3, offers={}) {
@@ -37,8 +37,8 @@
     return {rings:best,count:coverage};
   }
   const key=p=>JSON.stringify([p.ids,p.versions,p.deadline]);
-  function proposal(cards,ids,time=now()) {
-    return {ids:[...ids],versions:ids.map(id=>cards.find(c=>c.id===id).rev),deadline:time+3600};
+  function proposal(cards,ids,time=now(),cutoff=Infinity) {
+    return {ids:[...ids],versions:ids.map(id=>cards.find(c=>c.id===id).rev),deadline:Math.min(time+3600,cutoff)};
   }
   function current(cards,p,time=now()) {
     if(!p || !Array.isArray(p.ids) || ![2,3].includes(p.ids.length) || !Array.isArray(p.versions) ||
@@ -54,6 +54,7 @@
   function change(state,action,actor,arg,time=now()) {
     const out=JSON.parse(JSON.stringify(state));
     if(action==='consent'||action==='settle') {
+      if(out.cutoff && (time>=out.cutoff||arg.deadline>out.cutoff))throw Error('Swap window closed.');
       const items=current(out.cards,arg,time), k=key(arg);
       const votes=out.approvals[k]||[];
       if(action==='consent'){

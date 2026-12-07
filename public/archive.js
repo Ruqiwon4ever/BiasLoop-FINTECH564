@@ -10,7 +10,7 @@ const Shelf = (() => {
   function locationMember() { return members.get(location.hash.split('?')[0].replace(/^#member\//, '')); }
   function route() {
     const hash=location.hash.split('?')[0], m=locationMember();
-    const tabs={exchange:'exchange',claims:'inventory',inventory:'inventory',network:'network',economics:'economics'};
+    const tabs={'my-box':'inventory',exchange:'exchange',claims:'inventory',inventory:'inventory',network:'network',economics:'economics'};
     const tab=tabs[hash.slice(1)];
     if(tab){if($('albumDialog').open)$('albumDialog').close();showTab(tab);return;}
     if(!hash && q.has('contract')){showTab('network');return;}
@@ -47,10 +47,13 @@ const Shelf = (() => {
     $('memberGrid').innerHTML=found.map(m=>'<a class="artist-tile" href="#member/'+memberKey(m.group,m)+'"><div class="artist-photo">'+img(asset(m),m.name+' · '+m.group.name)+(m.number?'<b class="idlabel">'+readableNumber(m)+'</b>':'')+'</div><div class="artist-label"><strong>'+esc(m.name)+'</strong><small>'+esc(m.group.name)+' · '+m.cards.length+' items</small></div></a>').join('')||'<p class="empty">No matching member. Try a group, stage name or S-number.</p>';
   }
   function drawProfile(m) {
-    const albums=[...new Set(m.cards.map(c=>c.album))];
+    const live=new URLSearchParams(location.hash.split('?')[1]||'').get('only')==='live';
+    const rows=m.cards.filter(c=>!live||Batch.swappable(c.id));
+    const albums=[...new Set(rows.map(c=>c.album))];
     $('memberProfile').innerHTML='<a class="backdir" href="#members">← '+esc(m.group.name)+' members</a><div class="artist-heading"><div class="artist-avatar">'+img(asset(m),m.name,true)+'</div><div><p class="eyebrow">'+esc(m.group.name)+(m.number?' / '+readableNumber(m):'')+'</p><h2>'+esc(m.name)+'</h2><p>'+esc(m.korean)+' · '+m.cards.length+' catalog items</p><a href="'+esc(m.profile)+'" target="_blank" rel="noreferrer">Member source ↗</a></div></div>'+
+    Batch.memberIntro(m)+'<div class="member-controls"><a class="availability-filter" title="Stored claims eligible for a swap on the selected contract. Matching also requires compatible wishes." aria-pressed="'+live+'" href="#member/'+memberKey(m.group,m)+(live?'':'?only=live')+'">'+(live?'✓ ':'')+'Swappable now · on-chain</a></div>'+
     '<a class="profile-browse" href="#catalog?group='+encodeURIComponent(m.group.slug)+'&member='+encodeURIComponent(m.slug)+'">Filter and save '+esc(m.name)+' cards →</a>'+
-    albums.map(album=>'<section class="release-block"><h3>'+esc(album)+'</h3><div class="release-grid">'+m.cards.filter(c=>c.album===album).map(c=>'<button class="release-card" data-ref="'+c.id+'"><span class="release-front">'+front(m,c)+'</span><strong>'+esc(c.kind)+'</strong><small>'+esc(c.variant)+'</small></button>').join('')+'</div></section>').join('');
+    (!rows.length?'<p class="empty">No open on-chain claims for this member in the current session. Start the browser demo above or show all editions.</p>':'')+albums.map(album=>'<section class="release-block"><h3>'+esc(album)+'</h3><div class="release-grid">'+rows.filter(c=>c.album===album).map(c=>'<button class="release-card" data-ref="'+c.id+'"><span class="release-front">'+front(m,c)+'</span><strong>'+esc(c.album)+'</strong><small>'+esc(c.variant)+'</small>'+Batch.pills(c)+'</button>').join('')+'</div></section>').join('');
   }
   function binder() {
     const key=roles[role];
@@ -65,11 +68,11 @@ const Shelf = (() => {
       if(params.get('card')!==id){params.set('card',id);history.pushState(null,'',(path||'#catalog')+'?'+params.toString());}
     }
     const {m,c}=ref, collector=role>=0&&role<6;
-    const issuedClaim=cards.find(x=>referenceFor(x.id)?.c.id===id);
+    const issuedClaim=cards.find(x=>x.owner!==role && x.status===1 && referenceFor(x.id)?.c.id===id)||cards.find(x=>referenceFor(x.id)?.c.id===id);
     const issued=issuedClaim?{claim:issuedClaim.id}:null;
     const bucket=collector?binder():{own:[],want:[]};
-    $('albumContent').innerHTML='<div class="detail"><figure class="front album-front">'+front(m,c,true)+'</figure><div class="detailtext"><p class="eyebrow">'+esc(m.group.name)+' / '+esc(m.name)+'</p><h2 id="albumName">'+esc(c.album)+'</h2><p>'+esc(c.kind)+'</p><p>'+esc(c.variant)+'</p><a href="'+esc(c.source)+'" target="_blank" rel="noreferrer">'+(c.source.includes('/photocards/')?'Exact edition source ↗':'Member source index ↗')+'</a><p><a href="'+Gallery.albumURL(m,c)+'">Browse this release on BiasLoop →</a></p>'+
-      (collector?'<div class="actions"><button data-list="own" aria-pressed="'+bucket.own.includes(id)+'">'+(bucket.own.includes(id)?'Remove from owned list':'Save to owned list')+'</button><button data-list="want" aria-pressed="'+bucket.want.includes(id)+'">'+(bucket.want.includes(id)?'Remove from wanted list':'Save to wanted list')+'</button></div><p class="minor">Saved to '+esc(roles[role])+'’s binder on this device.</p>':'')+
+    $('albumContent').innerHTML='<div class="detail"><figure class="front album-front">'+front(m,c,true)+'</figure><div class="detailtext"><p class="eyebrow">'+esc(m.group.name)+' / '+esc(m.name)+'</p><h2 id="albumName">'+esc(c.album)+'</h2><p>'+esc(c.variant)+'</p>'+Batch.pills(c)+Batch.releaseFields(c)+'<a href="'+esc(c.source)+'" target="_blank" rel="noreferrer">'+(c.source.includes('/photocards/')?'Exact edition source ↗':'Member source index ↗')+'</a><p><a href="'+Gallery.albumURL(m,c)+'">Browse this release on BiasLoop →</a></p>'+
+      Batch.detailActions(c)+(issued?Batch.timeline():'')+(collector?'<div class="actions"><button data-list="own" aria-pressed="'+bucket.own.includes(id)+'">'+(bucket.own.includes(id)?'Remove from owned list':'Save to owned list')+'</button><button data-list="want" aria-pressed="'+bucket.want.includes(id)+'">'+(bucket.want.includes(id)?'Remove from wanted list':'Save to wanted list')+'</button></div><p class="minor">Saved to '+esc(roles[role])+'’s binder on this device.</p>':'')+
       (issued?'<button class="primary" data-open-issued="'+issued.claim+'">Review exchange claim #'+String(issued.claim).padStart(3,'0')+'</button>':'<p class="minor">Catalog reference. No issued claim in this exchange batch.</p>')+'</div></div>';
     if(!$('albumDialog').open) $('albumDialog').showModal();
   }
@@ -124,5 +127,9 @@ const Shelf = (() => {
     const b=binder(),has=b[kind].includes(id),on=value??!has;
     if(on!==has){b[kind]=on?[...b[kind],id]:b[kind].filter(x=>x!==id);try{localStorage.setItem('biasloop.binders.v1',JSON.stringify(shelves));}catch{}}
   }
-  return {init,home,referenceFor,front,swapLine,drawExchange,openRef,mark,binder,byId:id=>references.get(id),all:()=>Array.from(references.values()),groups:()=>groups};
+  function refreshMember(){
+    const m=locationMember();if(m&&!$('catalog').hidden)drawProfile(m);
+    if($('albumDialog').open && currentCard)openRef(currentCard);
+  }
+  return {init,refreshMember,home,referenceFor,front,swapLine,drawExchange,openRef,mark,binder,byId:id=>references.get(id),all:()=>Array.from(references.values()),groups:()=>groups};
 })();
