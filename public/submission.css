@@ -89,3 +89,5 @@
   .your-decision .decision-pair {gap:.45rem}
   .your-decision .edition-fields dd {overflow-wrap:anywhere}
 }
+
+.missing-preview {display:grid;place-items:center;min-height:8rem;max-width:100%;padding:.75rem;color:#59495e;background:#f1edf2;text-align:center}

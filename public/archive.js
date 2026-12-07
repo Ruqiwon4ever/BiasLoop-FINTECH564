@@ -96,7 +96,15 @@ const Shelf = (() => {
     $('binderRows').innerHTML=['own','want'].map(k=>'<div><h3>'+(k==='own'?'Owned list':'Wanted list')+'</h3><div class="binder-grid">'+b[k].filter(id=>references.has(id)).map(id=>{const {m,c}=references.get(id);return '<button data-ref="'+id+'">'+front(m,c)+'<strong>'+esc(m.name)+'</strong><small>'+esc(c.album)+'</small></button>';}).join('')+'</div>'+(!b[k].length?'<p class="minor">Save a card from a member’s album page.</p>':'')+'</div>').join('');
   }
   async function init(){
-    document.addEventListener('error',e=>{const el=e.target;if(el.tagName==='IMG'&&el.dataset.original&&el.getAttribute('src')!==el.dataset.original)el.src=el.dataset.original;},true);
+    document.addEventListener('error',e=>{
+      const el=e.target;
+      if(el.tagName!=='IMG'||!el.dataset.original)return;
+      if(el.getAttribute('src')!==el.dataset.original){el.src=el.dataset.original;return;}
+      const unavailable=document.createElement('span');
+      unavailable.className='missing-preview';unavailable.setAttribute('role','img');
+      unavailable.setAttribute('aria-label',(el.alt||'Catalog image')+' · preview unavailable');
+      unavailable.textContent='Preview unavailable';el.replaceWith(unavailable);
+    },true);
     $('memberSearch').oninput=drawDirectory;
     $('groupPills').onclick=e=>{const b=e.target.closest('[data-group]');if(b){chosenGroup=b.dataset.group;$('memberSearch').value='';drawDirectory();}};
     document.querySelector('main').addEventListener('click',e=>{
