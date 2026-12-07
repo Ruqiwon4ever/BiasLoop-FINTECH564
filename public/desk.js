@@ -116,7 +116,10 @@ const Desk=(()=>{
       if(b.hasAttribute('data-show-guards')){goTo('exchange');setTimeout(()=>$('guardrails').scrollIntoView({block:'center'}),50);}
       if(b.dataset.size){matchSize=+b.dataset.size;chart();}
       if(b.dataset.boxRef)Shelf.openRef(b.dataset.boxRef);
-      if(b.hasAttribute('data-active-tour')&&!busy){if(mode==='evm'&&cards.length===6&&!Batch.closed())goTo('exchange');else task(async()=>{await network('evm');goTo('exchange');});}
+      if(b.hasAttribute('data-active-tour')){
+        goTo('exchange');
+        if(!busy && !(mode==='evm'&&cards.length===6&&!Batch.closed()))task(()=>network('evm'));
+      }
       if(b.dataset.role&&!busy&&canBe(+b.dataset.role)){$('stockRole').value=b.dataset.role;$('stockRole').dispatchEvent(new Event('change'));}
       if(b.dataset.probe&&!busy)task(()=>probe(b.dataset.probe));
       if(b.hasAttribute('data-shipping-next')&&pending){
