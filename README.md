@@ -10,12 +10,14 @@ The production build passed six model tests and one Solidity/EVM integration tes
 
 ## Try the exchange
 
-1. Open the app. The walkthrough needs no wallet. Compare **Pairs only** (2 of 6) with **Pairs + triples** (5 of 6). These are possible matches in this sample.
+1. Open **Card catalog** as Ari and search for **S07**, **NaKyoung**, or **나경**. Open the portrait to see its full image, credit, claim number, holder, and availability. Choose **Want this card · Find a swap** to see who gives and receives each card. Compare **Pairs only** (2 of 6) with **Pairs + triples** (5 of 6). These are possible matches in this sample. Browsing or picking a card never approves a swap.
 2. Review the three-person loop. Choose Ari, Bo, and Cam in the role selector, approving once as each. Settle the loop. Claim #002 now belongs to Ari, #003 to Bo and #001 to Cam.
 3. Open **Claims & dispatch** as Ari and claim #002. Select **Warehouse** to dispatch it. The original holder can no longer claim it.
 4. To test a failure, reset under **Network & receipts**. Approve a proposal, withdraw as one of its holders, and review the inventory. No card moves. Change a wish to see the matcher recompute.
 
 ## Local development
+
+The cover uses Robbie Klinkenberg’s Wonyoung concert photograph from Amsterdam. Six tripleS member reference portraits are by K-POPIT. Each image has a source and licence in the site’s photo credits and in `public/art.js`. The build caches all seven images from Wikimedia Commons. The individual portraits illustrate the fictional demo collection. Fan economics includes the Momo photobook example and an adjustable-price IVE group order example.
 
 Node 22 LTS and npm with registry access for the full EVM build. The local walkthrough runs without packages.
 

@@ -4,9 +4,9 @@
   "private": true,
   "description": "Pre-shipment photocard rights exchange for a fictional six-card batch",
   "scripts": {
-    "build": "node scripts/build.cjs",
+    "build": "node scripts/build.cjs && node scripts/cache-photos.cjs",
     "test": "node --test tests/model.test.cjs",
-    "test:evm": "node scripts/build.cjs && node --test tests/evm.test.cjs",
+    "test:evm": "npm run build && node --test tests/evm.test.cjs",
     "start": "node scripts/serve.cjs"
   },
   "dependencies": {

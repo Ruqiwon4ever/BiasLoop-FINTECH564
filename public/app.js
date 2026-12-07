@@ -14,6 +14,7 @@ function option(label,value,selected){return '<option value="'+value+'" '+(selec
 function canBe(i){return mode!=='base'||(i===6?chain.isIssuer():chain.holder()===i);}
 function showTab(name){
   document.querySelectorAll('.tab').forEach(x=>x.hidden=x.id!==name);
+  $('cover').hidden=name!=='catalog';
   document.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('sel',b.dataset.tab===name);b.setAttribute('aria-pressed',String(b.dataset.tab===name));});
 }
 async function sync(){
@@ -27,7 +28,7 @@ async function sync(){
 function render(){
   $('mode').textContent=names[mode];
   const opts=roles.map((x,i)=>canBe(i)?option(x,i,i===role):'').join('');
-  for(const id of ['role','stockRole']){$(id).innerHTML=opts||option('Observer',-1,true);$(id).disabled=mode==='base'&&!opts;}
+  for(const id of ['role','stockRole','galleryRole']){$(id).innerHTML=opts||option('Observer',-1,true);$(id).disabled=mode==='base'&&!opts;}
   const match=M.matches(cards,wishes,Number($('rule').value));
   $('coverage').textContent=cards.length?match.count+' of '+cards.length+' holders can receive a preferred card in this batch.':'Load or issue a batch in Network & receipts.';
   $('rings').innerHTML=match.rings.map(ids=>'<div class="ring"><b>'+ids.length+'-person loop</b> · '+ids.map(id=>M.aliases[cards.find(c=>c.id===id).owner]).join(' / ')+'<br>'+button('Review loop','review',ids.join(','))+'</div>').join('')||(cards.length?'No compatible cycle remains for these wishes.':'');
@@ -50,6 +51,11 @@ function render(){
   }
   $('proposal').innerHTML=proposalHTML;
   $('stock').innerHTML=cards.map(c=>'<article class="cardbox"><p class="eyebrow">Claim #'+String(c.id).padStart(3,'0')+'</p><h3>'+M.members[c.id-1]+'</h3><p>Holder · <b>'+M.aliases[c.owner]+'</b></p><span class="tag">'+M.states[c.status]+'</span><div class="actions">'+(c.status===1?button('Claim for shipping','claim',c.id,c.owner!==role,'primary'):c.status===2?button('Mark dispatched','dispatch',c.id,role!==6,'primary'):'')+'</div></article>').join('')||'<p>Load a batch first.</p>';
+  $('stock').querySelectorAll('.cardbox').forEach((box,i)=>{
+    const a=BiasArt.cards[cards[i].id-1];
+    box.insertAdjacentHTML('afterbegin','<div class="stockPhoto">'+picture(a,'miniPhoto')+'<button data-open-card="'+a.id+'">View card</button></div>');
+  });
+  renderGallery();
   $('basebox').hidden=mode!=='base';$('issuebox').hidden=mode!=='base'||!baseAttached||chain.initialized()||!chain.isIssuer();
   $('modeDetails').textContent={local:'A local simulation with six roles. You control the demo. This tab keeps your walkthrough when refreshed.',evm:'The Solidity contract runs on a fresh in-browser Ethereum chain. Each action uses a test signer. Refreshing creates a new session.',base:'Public testnet mode. Wallet confirmations authorize real testnet transactions. Each browser keeps its own wish list.'}[mode];
   $('ledger').innerHTML=receipts.slice().reverse().map(r=>'<li><b>'+h(r.label)+'</b><br><span class="minor">'+(mode==='base'&&/^0x[0-9a-f]{64}$/i.test(r.hash)?'<a target="_blank" rel="noreferrer" href="https://sepolia.basescan.org/tx/'+h(r.hash)+'">'+h(r.hash)+'</a>':h(r.hash||'Local simulation'))+'</span></li>').join('')||'<li>No actions recorded yet.</li>';
@@ -104,8 +110,10 @@ function economics(){
 }
 for(const id of ['swapcost','bookvalue'])$(id).oninput=economics;
 economics();
-document.querySelector('.brand').onclick=e=>{e.preventDefault();showTab('exchange');};
-for(const id of ['role','stockRole']) $(id).onchange=e=>{role=Number(e.target.value);render();};
+document.querySelector('.brand').onclick=e=>{e.preventDefault();showTab('catalog');window.scrollTo(0,0);};
+setupGallery();
+$('stock').onclick=e=>{const b=e.target.closest('[data-open-card]');if(b)openCard(Number(b.dataset.openCard));};
+for(const id of ['role','stockRole','galleryRole']) $(id).onchange=e=>{role=Number(e.target.value);render();};
 $('rule').onchange=()=>render();
 $('wish').onchange=e=>{if(role<0||role>5)return;wishes[role]=Number(e.target.value);render();save();say('Preference saved. Existing signed offers retain their exact terms until withdrawn or expired.');};
 document.querySelector('main').addEventListener('click',e=>{
