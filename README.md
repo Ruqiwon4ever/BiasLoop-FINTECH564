@@ -10,12 +10,14 @@ The production build passed six model tests and one Solidity/EVM integration tes
 
 ## Try the exchange
 
-1. Open **Card catalog** as Ari and search for **S07**, **NaKyoung**, or **나경**. Open the portrait to see its full image, credit, claim number, holder, and availability. Choose **Want this card · Find a swap** to see who gives and receives each card. Compare **Pairs only** (2 of 6) with **Pairs + triples** (5 of 6). These are possible matches in this sample. Browsing or picking a card never approves a swap.
+1. In **Card catalog**, choose a group or search for **S07**. Open NaKyoung’s member page, choose an album item, and open its full preview. The issued item offers **Review exchange claim**; the other references can be saved to the current collector’s owned or wanted list. For a direct route, expand **Exchange inventory** in the directory. Choose **Want this card · Find a swap** on the claim, then compare **Pairs only** (2 of 6) and **Pairs + triples** (5 of 6).
 2. Review the three-person loop. Choose Ari, Bo, and Cam in the role selector, approving once as each. Settle the loop. Claim #002 now belongs to Ari, #003 to Bo and #001 to Cam.
 3. Open **Claims & dispatch** as Ari and claim #002. Select **Warehouse** to dispatch it. The original holder can no longer claim it.
 4. To test a failure, reset under **Network & receipts**. Approve a proposal, withdraw as one of its holders, and review the inventory. No card moves. Change a wish to see the matcher recompute.
 
 ## Local development
+
+The artist directory includes tripleS, IVE, aespa, NMIXX, TWICE, BABYMONSTER, Hearts2Hearts, ITZY and LE SSERAFIM. Member pages have shareable fragment URLs. The curated album items retain a source record, edition or benefit description and full-front preview. Stickers, postcards and other collectibles are identified separately. Each exchange proposal shows both the offered and requested claim images. Personal binder entries are stored by role on the current device and never issue or transfer an on-chain claim. A catalog listing is no indication of stock.
 
 The cover uses Robbie Klinkenberg’s Wonyoung concert photograph from Amsterdam. Six tripleS member reference portraits are by K-POPIT. Each image has a source and licence in the site’s photo credits and in `public/art.js`. The build caches all seven images from Wikimedia Commons. The individual portraits illustrate the fictional demo collection. Fan economics includes the Momo photobook example and an adjustable-price IVE group order example.
 

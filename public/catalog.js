@@ -8,6 +8,8 @@ const icons={
   search:'<circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/>'
 };
 function picture(a,cls='',alt=a.name+' · tripleS member reference portrait'){
+  const archived=typeof Shelf!=='undefined'&&Shelf.referenceFor(a.id);
+  if(archived)return '<span class="claim-face '+h(cls)+'">'+Shelf.front(archived.m,archived.c)+'</span>';
   return '<img class="'+cls+'" src="photos/'+a.slug+'.jpg" data-photo="'+a.slug+'" alt="'+h(alt)+'" decoding="async">';
 }
 function hydratePhotos(){
@@ -35,7 +37,7 @@ function setupGallery(){
   $('gallery').onclick=e=>{const b=e.target.closest('[data-card]');if(b)openCard(Number(b.dataset.card));};
   $('closeDialog').onclick=()=>$('cardDialog').close();
   $('cardDialog').onclick=e=>{if(e.target===$('cardDialog'))$('cardDialog').close();};
-  $('browse').onclick=()=>goTo('catalog');
+  $('browse').onclick=()=>{Shelf.home();goTo('catalog');};
   $('iveCase').onclick=()=>{goTo('economics');$('ivePanel').scrollIntoView({block:'center'});};
   $('detailBody').onclick=e=>{
     const btn=e.target.closest('[data-want]');if(!btn||busy)return;
@@ -57,7 +59,7 @@ function setupGallery(){
     say(ring?'Your wanted card is saved. Review the matching loop before approving.':'Wanted card saved. No matching loop for this card under the current rule.');
   };
 }
-function goTo(tab){showTab(tab);$('workspace').scrollIntoView({block:'start'});}
+function goTo(tab){if(tab!=='catalog'&&location.hash.startsWith('#member/'))Shelf.home();showTab(tab);$('workspace').scrollIntoView({block:'start'});}
 function renderGallery(){
   const search=$('cardSearch').value.trim().toLowerCase();
   const filter=$('cardFilter').value;
@@ -66,7 +68,7 @@ function renderGallery(){
     const terms=[a.name,a.korean,a.s,'S'+Number(a.s.slice(1)),'#'+serial,'Claim '+serial,'tripleS'];
     return terms.join(' ').toLowerCase().includes(search)&&(filter==='all'||filter==='available'&&c.status===1||filter==='mine'&&c.owner===role||filter==='wanted'&&wishes[role]===c.id-1);
   });
-  $('cardCount').textContent=rows.length+' of '+cards.length+' cards · Member photos illustrate the demo claims.';
+  $('cardCount').textContent=rows.length+' of '+cards.length+' claims · Each demo claim is illustrated by its catalog item.';
   $('gallery').innerHTML=rows.map(c=>{
     const a=BiasArt.cards[c.id-1];
     return '<button class="tile" data-card="'+c.id+'" aria-label="View '+a.name+' card details"><span class="tile-image" style="--tint:'+a.color+'">'+picture(a)+'<span class="idlabel">'+a.s+'</span>'+(wishes[role]===c.id-1?'<span class="wantedmark">♥ Wanted</span>':'')+'</span><span class="tile-meta"><strong>'+a.name+'</strong><small>Claim #'+String(c.id).padStart(3,'0')+' · '+M.states[c.status]+'</small></span></button>';
@@ -79,5 +81,12 @@ function showDetail(id){
   const permitted=role>=0&&role<6&&c.status===1&&c.owner!==role;
   const reason=c.status!==1?'This claim is closed to swaps.':c.owner===role?'You already hold this card.':role<0||role>=6?'Choose a collector role to set a wanted card.':'';
   $('detailBody').innerHTML='<div class="detail"><figure class="front" style="--tint:'+a.color+'">'+picture(a)+'</figure><div class="detailtext"><p class="eyebrow">tripleS / '+a.s+'</p><h2 id="detailName">'+a.name+'</h2><p>'+a.korean+' · Stage portrait</p><dl><dt>Claim</dt><dd>#'+String(id).padStart(3,'0')+'</dd><dt>Edition</dt><dd>Demo stage collection</dd><dt>Holder</dt><dd>'+M.aliases[c.owner]+'</dd><dt>Status</dt><dd>'+M.states[c.status]+'</dd></dl><div class="actions"><button class="primary" data-want="'+id+'" '+(permitted?'':'disabled')+'>Want this card · Find a swap</button></div>'+(reason?'<p class="minor">'+reason+'</p>':'')+'<p class="minor">Member reference photo for a fictional card. <a target="_blank" rel="noreferrer" href="'+a.source+'">K-POPIT / Wikimedia Commons</a> · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noreferrer">CC BY 3.0</a>.</p></div></div>';
+  const ref=Shelf.referenceFor(id);
+  if(ref){
+    const info=$('detailBody').querySelector('.detailtext');
+    info.querySelector('h2 + p').textContent=a.korean+' · '+ref.c.album;
+    info.querySelectorAll('dd')[1].textContent=ref.c.variant;
+    info.lastElementChild.innerHTML='Fictional inventory, illustrated with the album item. <a target="_blank" rel="noreferrer" href="'+h(ref.c.source)+'">View the image record ↗</a>';
+  }
 }
 function openCard(id){$('cardDialog').dataset.item=String(id);showDetail(id);$('cardDialog').showModal();}

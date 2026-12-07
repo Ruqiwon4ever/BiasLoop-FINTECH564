@@ -4,8 +4,8 @@
   "private": true,
   "description": "Pre-shipment photocard rights exchange for a fictional six-card batch",
   "scripts": {
-    "build": "node scripts/build.cjs && node scripts/cache-photos.cjs",
-    "test": "node --test tests/model.test.cjs",
+    "build": "node scripts/build.cjs && node scripts/cache-photos.cjs && node scripts/cache-archive.cjs",
+    "test": "node --test tests/model.test.cjs tests/archive.test.cjs",
     "test:evm": "npm run build && node --test tests/evm.test.cjs",
     "start": "node scripts/serve.cjs"
   },
@@ -13,6 +13,7 @@
     "@openzeppelin/contracts": "5.0.2",
     "ethers": "6.15.0",
     "ganache": "7.9.2",
-    "solc": "0.8.30"
+    "solc": "0.8.30",
+    "sharp": "0.34.3"
   }
 }
