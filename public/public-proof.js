@@ -1,4 +1,28 @@
 'use strict';
+function validatePublicReceipts(address,iface,success,failure,failedTx){
+  const target=address.toLowerCase();
+  if(!success||!failure||!failedTx)throw Error('A public transaction or receipt is not available yet. Check again shortly.');
+  if(success.status!==1||failure.status!==0)throw Error('Expected one confirmed settlement and one reverted transaction.');
+  if(failure.to?.toLowerCase()!==target||failedTx.to?.toLowerCase()!==target)throw Error('The rejected transaction must call the selected contract directly.');
+  const failedCall=iface.parseTransaction({data:failedTx.data});
+  if(!['settle','settleSigned'].includes(failedCall?.name)||failedCall.args[0].length!==3)throw Error('The rejected call must attempt a three-claim settlement.');
+
+  // A wallet can route the successful call through a delegation manager.
+  // Its settlement is identified by the emitting contract and its three transfers.
+  let moves=[];
+  for(const log of success.logs){
+    if(log.address.toLowerCase()!==target)continue;
+    const event=iface.parseLog(log);
+    if(event?.name==='Transfer')moves.push(event.args);
+    if(event?.name!=='Settled')continue;
+    const ids=event.args[1],cycle=moves.slice(-3);
+    if(ids.length===3&&new Set(ids.map(String)).size===3&&cycle.length===3&&
+      new Set(cycle.map(m=>m.from)).size===3&&cycle.every((m,i)=>m.tokenId===ids[i]&&m.to===cycle[(i+2)%3].from))return;
+    moves=[];
+  }
+  throw Error('The selected contract did not emit a three-claim settlement with matching transfers.');
+}
+if(typeof module!=='undefined'&&module.exports)module.exports={validatePublicReceipts};
 const PublicProof=(()=>{
   const explorer='https://sepolia.basescan.org/',fields=['proofAddr','proofYes','proofNo'];
   let verified=null,working=false;
@@ -18,11 +42,7 @@ const PublicProof=(()=>{
       const code=await rpc.getCode(addr),digest=ethers.sha256(code);
       if(code.toLowerCase()!==artifact.runtime.toLowerCase()&&!['0x717f951cb241ae0a4af0815758b8aa87f1ef9bcdc8b6a6887d2426f377348a2f','0xa93321dc8c0fa4100552ae1965c78448ed0a8ea7192aaf4fb66984cef56ab371','0xc27b210158d54bb4890baa7714939b99ec63ec09f10b9c3d4730817010aaa7e7'].includes(digest))throw Error('Unrecognized BiasLoop bytecode.');
       const [a,b,tx]=await Promise.all([rpc.getTransactionReceipt(yes),rpc.getTransactionReceipt(no),rpc.getTransaction(no)]);
-      const to=r=>r?.to?.toLowerCase()===addr.toLowerCase(),iface=new ethers.Interface(artifact.abi);
-      if(!to(a)||!to(b)||a.status!==1||b.status!==0)throw Error('Unexpected receipt status or destination.');
-      const settled=a.logs.some(l=>{try{const e=iface.parseLog(l);return l.address.toLowerCase()===addr.toLowerCase()&&e?.name==='Settled'&&e.args[1].length===3;}catch{return false;}});
-      const call=tx&&iface.parseTransaction({data:tx.data});
-      if(!settled||!['settle','settleSigned'].includes(call?.name)||call.args[0].length!==3)throw Error('Expected a successful and a failed three-claim settlement.');
+      validatePublicReceipts(addr,new ethers.Interface(artifact.abi),a,b,tx);
       const rows=[['Contract','address/'+addr],['Settled · three claims','tx/'+yes],['Reverted · zero transfers','tx/'+no]];
       $('proofRecords').innerHTML='<p>Verified on chain 84532.</p>'+rows.map(([t,u])=>'<p><strong>'+t+'</strong><br><a rel="noreferrer" target="_blank" href="'+explorer+u+'">'+u.split('/')[1]+' ↗</a></p>').join('');
       $('proofChip').textContent='Base Sepolia · '+addr.slice(0,6)+'…'+addr.slice(-4)+' ↗';$('proofChip').href=explorer+'address/'+addr;$('proofChip').target='_blank';$('proofChip').rel='noreferrer';

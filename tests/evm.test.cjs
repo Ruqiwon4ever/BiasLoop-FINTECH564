@@ -122,6 +122,16 @@ test('three typed approvals settle through the relayer and the rejected transact
     const receipt=await (await c.settleSigned(...args,signatures)).wait();
     assert.equal(receipt.status,1);assert.deepEqual(await getOwners(),[owners[2],owners[0],owners[1]]);
     assert.ok(receipt.logs.some(log=>{const e=c.interface.parseLog(log);return e.name==='Settled'&&e.args[1].length===3;}));
+    const {validatePublicReceipts}=require('../public/public-proof.js');
+    const addr=await c.getAddress(),failed=await provider.getTransactionReceipt(rejected.hash);
+    const verify=success=>validatePublicReceipts(addr,c.interface,success,failed,rejected);
+    verify(receipt);
+    const delegated={status:1,to:await relay.getAddress(),logs:receipt.logs};
+    verify(delegated);
+    const eventLogs=receipt.logs.filter(log=>c.interface.parseLog(log).name!=='Transfer');
+    assert.throws(()=>verify({...delegated,logs:eventLogs}),/matching transfers/);
+    assert.throws(()=>verify({...delegated,logs:receipt.logs.map(log=>({topics:log.topics,data:log.data,address:owners[0]}))}),/matching transfers/);
+    assert.throws(()=>validatePublicReceipts(addr,c.interface,delegated,{status:0,to:owners[0]},rejected),/directly/);
     await assert.rejects(c.settleSigned.staticCall(...args,signatures));
   }finally{await rpc.disconnect();}
 });
