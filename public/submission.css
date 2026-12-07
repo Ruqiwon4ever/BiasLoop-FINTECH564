@@ -72,3 +72,20 @@
   .sectionhead {flex-wrap:wrap}.sectionhead label {max-width:100%}
   .scenario-picks button {font-size:13px}
 }
+
+.your-decision {margin-block:1rem;padding:clamp(1rem,2.5vw,1.5rem)}
+.your-decision h3 {margin-top:0}
+.your-decision .decision-pair {max-width:780px}
+.your-decision .actions,.your-decision .next-signer {margin-top:.7rem}
+.intake-fields {border-top:1px solid #e7dfe6;padding-top:.35rem}
+#otherOffers:empty,#boxOtherOffers:empty {display:none}
+#proofFallback details {margin:.65rem 0}
+.packing-check label {display:block;margin-block:.6rem}
+.packing-check select {max-width:100%}
+.proposal summary {cursor:pointer;font-weight:700}
+@media (max-width:640px) {
+  .your-decision .decision-pair img {height:clamp(130px,36vw,185px)}
+  .your-decision .decision-pair figure {padding:.4rem}
+  .your-decision .decision-pair {gap:.45rem}
+  .your-decision .edition-fields dd {overflow-wrap:anywhere}
+}

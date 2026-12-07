@@ -35,6 +35,16 @@ contract BiasLoop is ERC721 {
         for (uint256 i; i < 6; ++i) _issue(i, holders[i]);
     }
 
+    /// @notice Each slot represents a different physical copy. Copies may share an edition.
+    function openInventoryBatch(address[6] calldata holders, string[6] calldata editions) external {
+        _begin(6);
+        for (uint256 i; i < 6; ++i) {
+            require(bytes(editions[i]).length > 0 && bytes(editions[i]).length <= 64, "edition required");
+            catalogId[i + 1] = editions[i];
+            _issue(i, holders[i]);
+        }
+    }
+
     function openMemberBatch(address[3] calldata holders, string[3] calldata editions) external {
         _begin(3);
         for (uint256 i; i < 3; ++i) {

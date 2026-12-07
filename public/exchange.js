@@ -30,9 +30,8 @@ const Exchange=(()=>{
         drafts.clear();lastEditor='';$('draftNote').textContent='Preferences applied.';
       }
       await sync();const match=Collection.matches();
-      if(validActive()&&votes.length){say('Matching updated. Your signed proposal keeps its original terms until withdrawal, expiry or settlement.');return;}
       const ring=match.rings.find(ids=>ids.some(id=>cards.find(c=>c.id===id)?.owner===role))||match.rings[0];
-      active=ring?Batch.propose(ring):null;votes=[];say(ring?'Matching updated. Review the exact editions in the proposal.':'No compatible loop for these preferences.');
+      Offers.review(ring);say(ring?'Matching updated. Review the exact editions in the proposal.':'No compatible loop for these preferences.');
     });
   }
   function graph(){
@@ -93,7 +92,7 @@ const Exchange=(()=>{
   function exportList(){
     if(role!==6||!canBe(6))return;
     const list=cards.filter(c=>c.status===2);
-    const csv=['claim,recipient,wallet,revision',...list.map(c=>[serial(c.id),roles[c.owner],chain?.ownerAddress(c.owner)||'',c.rev].join(','))].join('\r\n');
+    const csv=Packing.manifest(list);
     if(!list.length)return;
     const url=URL.createObjectURL(new Blob([csv],{type:'text/csv'})),a=document.createElement('a');a.href=url;a.download='biasloop-locked-claims.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }

@@ -25,7 +25,7 @@
     let contract, origin=[], issuer, cutoff=0, ids=[], legacy=false, loadedAddress='';
     const startup=[];
     const packets=new Map();
-    let latestBlockTime=0;
+    let latestBlockTime=0, supportsInventory=false;
     function proposalTime(wallTime){
       return Math.min(wallTime,latestBlockTime);
     }
@@ -62,7 +62,7 @@
     async function attach(address){
       const code=await provider.getCode(address);
       const oldRuntime=ethers.sha256(code)==='0xc27b210158d54bb4890baa7714939b99ec63ec09f10b9c3d4730817010aaa7e7';
-      const priorBatch=['0x717f951cb241ae0a4af0815758b8aa87f1ef9bcdc8b6a6887d2426f377348a2f','0xa93321dc8c0fa4100552ae1965c78448ed0a8ea7192aaf4fb66984cef56ab371'].includes(ethers.sha256(code));
+      const priorBatch=['0xc537eef01140a91631435a241d6b96fb0068c5ff576dbc63e43ebd19c27f1b72','0x717f951cb241ae0a4af0815758b8aa87f1ef9bcdc8b6a6887d2426f377348a2f','0xa93321dc8c0fa4100552ae1965c78448ed0a8ea7192aaf4fb66984cef56ab371'].includes(ethers.sha256(code));
       if(!oldRuntime && !priorBatch && code.toLowerCase()!==artifact.runtime.toLowerCase())throw Error('No matching BiasLoop contract at this address.');
       const next=new ethers.Contract(address,artifact.abi,actor);
       const [admin,opened]=await Promise.all([next.issuer(),next.opened()]);
@@ -73,27 +73,28 @@
         oldRuntime?[]:Promise.all(indices.map(i=>next.catalogId(i+1))),
         oldRuntime?0:next.swapCutoff()
       ]);
-      contract=next;issuer=admin;origin=owners;ids=refs;cutoff=Number(end);legacy=oldRuntime;loadedAddress=address;
+      supportsInventory=!oldRuntime && !priorBatch;contract=next;issuer=admin;origin=owners;ids=refs;cutoff=Number(end);legacy=oldRuntime;loadedAddress=address;
     }
     async function deploy(){
       const factory=new ethers.ContractFactory(artifact.abi,artifact.bytecode,actor);
       const c=await factory.deploy();await c.waitForDeployment();
       const addr=await c.getAddress();await attach(addr);startup.push({label:'Contract deployed',hash:c.deploymentTransaction().hash,status:'Confirmed',who:[]});return addr;
     }
-    async function open(holders){
+    async function open(holders,refs=Intake.classic){
       if(holders.length!==6 || holders.some(a=>!ethers.isAddress(a)||a.toLowerCase()===ethers.ZeroAddress) || new Set(holders.map(x=>x.toLowerCase())).size!==6) throw Error('Enter six distinct, nonzero test wallet addresses.');
-      const receipt=await (await contract.openBatch(holders)).wait();
+      const tx=supportsInventory?await contract.openInventoryBatch(holders,refs):await contract.openBatch(holders);
+      const receipt=await tx.wait();
       await attach(await contract.getAddress());return receipt.hash;
     }
     if(mode==='evm'){
       const signers=await provider.listAccounts();
       await deploy();
-      const owners=await Promise.all(signers.slice(1,editions?4:7).map(s=>s.getAddress()));
+      const owners=await Promise.all(signers.slice(1,editions?.length===3?4:7).map(s=>s.getAddress()));
       let hash;
-      if(editions){
+      if(editions?.length===3){
         hash=(await (await contract.openMemberBatch(owners,editions)).wait()).hash;
         await attach(loadedAddress);
-      }else hash=await open(owners);
+      }else hash=await open(owners,editions || Intake.classic);
       startup.push({label:owners.length+' warehouse demo claims issued',hash,status:'Confirmed',who:owners.map((_,i)=>i)});
     }
     const index=a=>origin.findIndex(x=>x.toLowerCase()===a.toLowerCase());

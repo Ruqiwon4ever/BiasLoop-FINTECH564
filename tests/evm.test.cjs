@@ -5,7 +5,7 @@ const {ethers}=require('ethers');
 const artifact=require('../dist/contract.json');
 test('browser approvals stay off-chain until one relay settles the displayed loop',async()=>{
   const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
-  const context=vm.createContext({ethers,Ganache:ganache,fetch:async()=>({ok:true,json:async()=>artifact})});
+  const context=vm.createContext({ethers,Intake:require("../public/intake.js"),Ganache:ganache,fetch:async()=>({ok:true,json:async()=>artifact})});
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../public/chain.js'),'utf8'),context);
   const lab=await vm.runInContext("BiasChain.prepare('evm')",context);
   try{
@@ -141,7 +141,7 @@ test('all five protection checks observe mined rejections and preserve the teste
   const fs=require('node:fs'), path=require('node:path'), vm=require('node:vm');
   const M=require('../public/model.js'),nodes=new Map(),seen=[];
   const node=id=>{if(!nodes.has(id))nodes.set(id,{});return nodes.get(id);};
-  const context=vm.createContext({ethers,Ganache:ganache,fetch:async()=>({ok:true,json:async()=>artifact}),M,$:node,
+  const context=vm.createContext({ethers,Intake:require("../public/intake.js"),Ganache:ganache,fetch:async()=>({ok:true,json:async()=>artifact}),M,$:node,
     h:String,Batch:{receiptHTML:r=>r.reason},
     Desk:{diff:(before,after,ids)=>{assert.deepEqual(before,after);return ids.join(',');},notify:r=>seen.push(r)}
   });
@@ -153,4 +153,28 @@ test('all five protection checks observe mined rejections and preserve the teste
     assert.match(receipt.hash,/^0x[a-f0-9]{64}$/i);
     assert.ok(node('probeResult').innerHTML.includes('0 of 3 owners changed'));
   }
+});
+
+test('duplicate editions remain individually identifiable and independent loops can settle in either order',async()=>{
+  const fs=require('node:fs'),vm=require('node:vm'),intake=require('../public/intake.js');
+  const ctx=vm.createContext({ethers,Intake:intake,Ganache:ganache,fetch:async()=>({ok:true,json:async()=>artifact})});
+  vm.runInContext(fs.readFileSync(require.resolve('../public/chain.js'),'utf8'),ctx);
+  const refs=[...intake.classic];refs[5]=refs[1];ctx.refs=refs;
+  const chain=await vm.runInContext("BiasChain.prepare('evm',refs)",ctx);
+  try {
+    const model=require('../public/model.js'),before=await chain.snapshot();
+    assert.equal(before[1].refId,before[5].refId);
+    assert.deepEqual(Array.from(before,c=>c.refId),refs);
+    const plan=ids=>model.proposal(before,ids,chain.proposalTime(model.now()),chain.cutoff());
+    const a=plan([1,2,3]),b=plan([4,5]);
+    await chain.collectSignature(a,0);
+    for(const holder of [3,4])await chain.collectSignature(b,holder);
+    await chain.signedSettlement(b);
+    assert.deepEqual(Array.from(chain.signedHolders(a)),[0]);
+    for(const holder of [1,2])await chain.collectSignature(a,holder);
+    await chain.signedSettlement(a);
+    const after=await chain.snapshot();
+    assert.deepEqual(Array.from(after,c=>c.owner),[2,0,1,4,3,5]);
+    assert.deepEqual(Array.from(after,c=>c.refId),refs);
+  }finally{await chain.raw.disconnect();}
 });

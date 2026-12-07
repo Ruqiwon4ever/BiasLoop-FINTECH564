@@ -5,7 +5,7 @@
   "description": "Pre-shipment photocard rights exchange for a fictional six-card batch",
   "scripts": {
     "build": "node scripts/build.cjs && node scripts/cache-photos.cjs && node scripts/cache-archive.cjs",
-    "test": "node --test tests/model.test.cjs tests/archive.test.cjs tests/event-costs.test.cjs",
+    "test": "node --test tests/model.test.cjs tests/archive.test.cjs tests/event-costs.test.cjs tests/fulfillment.test.cjs",
     "test:evm": "npm run build && node --test tests/evm.test.cjs",
     "start": "node scripts/serve.cjs"
   },

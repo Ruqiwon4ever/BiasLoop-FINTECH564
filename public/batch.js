@@ -16,14 +16,14 @@ const Batch=(()=>{
   }
   const types=[['Sticker',/sticker/i],['Postcard',/postcard/i],['Poster',/poster/i],['Ticket',/\bticket\b/i],['Photo print',/photo print/i],['Polaroid-style card',/polaroid/i],['Photocard',/photocard|objekt|visual card|concept card|symbol card|trading card/i]];
   const benefits=[['POB',/pre.?order|\bpob\b/i],['Lucky draw',/lucky draw/i],['Video call',/video call|fancall/i],['Fansign',/fansign|fan sign/i],['Tour VIP',/\bvip\b/i],['Merch card',/merch photocard/i],['Album PC',/album photocard/i],['Brand collaboration',/brand collaboration/i]];
-  const shops=[['FANS SHOP',/fans\s?shop/i],['MusicPlant',/music\s?plant/i],['YES24',/yes\s?24/i],['MAKESTAR',/makestar/i],['Sony Music Japan',/sony music japan/i],['K-MONSTAR',/k-monstar/i],['Counting Stars',/counting stars/i],['Soundwave',/soundwave/i],['Apple Music',/apple music/i],['Withfans / Yizhiyu',/withfans|yizhiyu/i],['Ktown4u',/ktown4u/i],['hello82',/hello82/i],['Music Korea',/music\s?korea/i],['HMV',/\bhmv\b/i],['Jump Up',/jump\s?up/i],['IDOUSTAGE',/idoustage/i]];
+  const shops=[['QQ Music',/qq music/i],['Withmuu',/withmuu|withdrama/i],['JJ Muze',/jjmuze|jj muze/i],['FANS SHOP',/fans\s?shop/i],['MusicPlant',/music\s?plant/i],['YES24',/yes\s?24/i],['MAKESTAR',/makestar/i],['Sony Music Japan',/sony music japan/i],['K-MONSTAR',/k-monstar/i],['Counting Stars',/counting stars/i],['Soundwave',/soundwave/i],['Apple Music',/apple music/i],['Withfans / Yizhiyu',/withfans|yizhiyu/i],['Ktown4u',/ktown4u/i],['hello82',/hello82/i],['Music Korea',/music\s?korea/i],['HMV',/\bhmv\b/i],['Jump Up',/jump\s?up/i],['IDOUSTAGE',/idoustage/i]];
   function metadata(c){
     const raw=c.variant||'',item=types.find(x=>x[1].test(raw))?.[0]||'Item type unlisted';
     const benefit=benefits.find(x=>x[1].test(raw))?.[0]||c.kind;
-    const shop=shops.find(x=>x[1].test(raw))?.[0]||'Channel unlisted';
-    const version=raw.match(/\b(?:are you alive|japan [a-z]|[a-z]|planet|photobook|binder|pattern|yg tag|wallflower|loved ive|standard|neptune|digipack|platform|keyring|nfc|limited|compact|zine) (?:version|ver\.)/i)?.[0];
+    const shop=shops.find(x=>x[1].test(raw))?.[0]||(/album inclusion|album photocard/i.test(raw)?'Album distribution (retailer unlisted)':'Channel unlisted');
+    const version=raw.match(/\b(?:sun|moon|zenith|are you alive|japan [a-z]|[a-z]|planet|photobook|binder|pattern|yg tag|wallflower|loved ive|standard|neptune|digipack|platform|keyring|nfc|limited|compact|zine) (?:version|ver\.)/i)?.[0];
     const round=raw.match(/\bround\s+\d+\b/i)?.[0];
-    return {item,benefit,shop,edition:[version,round].filter(Boolean).join(' · ')||'Version unlisted'};
+    return {item,benefit,shop,edition:[version,round].filter(Boolean).join(' · ')||(raw.match(/objekt music album|symbol card|nfc photocard/i)?.[0] || 'Version unlisted')};
   }
   function pills(c){
     const a=metadata(c),[status,style]=badge(c.id);
@@ -70,7 +70,7 @@ const Batch=(()=>{
   }
   function detailActions(c){
     const [status]=badge(c.id),enabled=availableCard(c);
-    if(swappable(c.id))return '<div class="edition-actions"><b>'+h(status)+'</b><p>This exact edition is stored in the attached contract. Review the offer in the current batch.</p><button class="primary" data-live-ref="'+h(c.id)+'">Review this edition in Exchange</button></div>';
+    if(swappable(c.id))return '<div class="edition-actions"><b>'+h(status)+'</b><p>This edition has a warehouse demo claim in this batch. Review the copy and its inspection record.</p><button class="primary" data-live-ref="'+h(c.id)+'">Review this edition in Exchange</button></div>';
     return '<div class="edition-actions"><b>'+h(status)+'</b><p>'+(enabled?'Start a fresh browser EVM batch with this exact edition as the card you receive.':'Save this catalog item to your binder or try the tripleS photocard batch.')+'</p>'+demoButton(enabled?c:null)+'</div>';
   }
   function makeEditions(ref){
@@ -90,7 +90,7 @@ const Batch=(()=>{
     const ref=key==='tour'?null:Shelf.byId(key);
     if(key!=='tour'&&(!ref||!availableCard(ref.c)))throw Error('Select a documented photocard edition.');
     await network('evm',ref?makeEditions(ref):null);
-    await sync();$('rule').value='3';active=propose([1,2,3]);votes=[];
+    await sync();$('rule').value='3';Offers.review([1,2,3]);
     if($('albumDialog').open)$('albumDialog').close();
     goTo('exchange');say('Three claims are ready. Compare your offer and the card you receive, then approve.');
   }
@@ -101,14 +101,7 @@ const Batch=(()=>{
     const item=stock.find(c=>c.owner!==role)||stock[0];
     if(role>=0&&role<6&&item.owner!==role)wishes[role]=item.id-1;
     const ring=Collection.matches().rings.find(r=>r.includes(item.id)&&r.some(n=>cards.find(c=>c.id===n)?.owner===role));
-    if(pendingSigned()){
-      if($('albumDialog').open)$('albumDialog').close();
-      goTo('exchange');say('Preference saved. Your signed proposal is still available for settlement or withdrawal.');return;
-    }
-    if(ring){let reuse=false;
-      if(active&&active.ids.join()===ring.join()){try{M.current(cards,active);reuse=true;}catch{}}
-      if(!reuse)active=propose(ring);
-    }else active=null;
+    Offers.review(ring);
     if($('albumDialog').open)$('albumDialog').close();
     goTo('exchange');say(ring?'Review the exact transfers and existing approvals.':'This claim is in storage. A compatible loop is still needed.');
   }

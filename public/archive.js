@@ -1,7 +1,7 @@
 'use strict';
 const Shelf = (() => {
   let groups = [], chosenGroup = 'triples', currentCard = null;
-  const members = new Map(), references = new Map(), claimByName = new Map();
+  const members = new Map(), references = new Map();
   const normalize = s => String(s || '').normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
   const esc = text => h(text);
   let shelves = {};
@@ -26,7 +26,7 @@ const Shelf = (() => {
   }
   function home(){if(location.hash!=='#catalog')location.hash='catalog';route();}
   function referenceFor(id) {
-    const copy=cards.find(c=>c.id===id);return copy?.refId?references.get(copy.refId):claimByName.get(normalize(M.members[id-1]));
+    const copy=cards.find(c=>c.id===id);return references.get(copy?.refId || Intake.classic[id-1]);
   }
   function img(url, alt, eager=false) {
     return '<img loading="'+(eager?'eager':'lazy')+'" decoding="async" referrerpolicy="no-referrer" src="'+esc(url.local)+'" data-original="'+esc(url.remote)+'" alt="'+esc(alt)+'">';
@@ -116,8 +116,6 @@ const Shelf = (() => {
       const response=await fetch('archive-data.json');if(!response.ok)throw Error('Archive not found');
       groups=await response.json();
       for(const g of groups)for(const m of g.members){m.group=g;members.set(memberKey(g,m),m);for(const c of m.cards)references.set(c.id,{m,c});
-        if(g.slug==='triples'){const id=M.members.findIndex(n=>normalize(n)===normalize(m.name))+1;
-          if(id){const c=m.cards.find(x=>x.demo)||m.cards[0];claimByName.set(normalize(m.name),{m,c,claim:id<=6?id:null});}}
       }
       $('credits').insertAdjacentHTML('beforeend','<p>Member portraits and album-item previews are linked to their Bias Room catalog records. Collection imagery belongs to its respective artists, labels and contributors. Open an item for its source and edition.</p>');
       const featuredGroup=groups.find(g=>g.slug==='triples');

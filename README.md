@@ -16,7 +16,7 @@ The [public evidence page](https://biasloop-fintech564.vercel.app/#network) chec
 
 1. In **Card catalog**, choose a group or search for **S07**. Open NaKyoung’s member page, choose an album item, and open its full preview. The issued item offers **Review exchange claim**; the other references can be saved to the current collector’s owned or wanted list. For a direct route, open **Exchange** and click **Choose wanted card** to select an edition. With the default wishes, compare **Pairs only** (2 of 6) and **Pairs + triples** (5 of 6).
 2. Review the three-person loop. Approve as Ari, then use the next-reviewer button to inspect and approve each remaining offer as Bo and Cam. Settle the loop. Claim #002 now belongs to Ari, #003 to Bo and #001 to Cam.
-3. Open **MY BOX** as Ari and claim #002. Select **Warehouse**, compare the draft label to the locked recipient, correct the draft if necessary, verify it and record dispatch. The original holder can no longer claim it.
+3. Open **MY BOX** as Ari and claim #002. Select **Warehouse**, compare the draft label to the locked recipient, correct the draft if necessary, scan the assigned PC label, verify both checks and record dispatch. The original holder can no longer claim it.
 4. To test a failure, use **Exchange → Test contract protections**. The isolated batch records a rejected transaction and the owners before and after. Change a wish to see the matcher recompute.
 
 ## Local development
@@ -86,3 +86,14 @@ The proposed revenue is $1.50 per successful participant and optional $100 event
 The matcher computes disjoint pairs or three-person cycles from the current issued inventory, offered claims and collectors' edition preferences. Edit wishes and run it again, or reset the private sandbox to restore all six original claims. A previously signed proposal retains its original terms until settlement, withdrawal or expiry. The read-only organizer ledger shows current recipients. The warehouse role can export one row per shipping-locked claim.
 
 The protection lab runs the deployed Solidity bytecode on disposable browser chains. It demonstrates withdrawal, dispatch lock, two conflicting fully approved cycles, an issuer attempting settlement with missing consents and a proposal past its deadline. Each result checks a mined receipt with status zero and compares the inventory immediately before and after rejection. Successful settlements report observed wishlist fulfillment and constant inventory. Avoided purchase cost, service-fee allocation, optional USDC top-ups and the seven-day delivery dispute rule are scenarios. The $3.50 platform share less $0.70 support equals $2.80 contribution per three-party loop. The suggested wallet onboarding and public paymaster are separate from the implemented browser relayer.
+
+
+### Reviewing this version
+
+Exchange starts with the current collector’s personal decision. Sign the three-way offer as Ari, switch to Dee and complete the independent Dee/Em pair. Returning to Ari restores her original proposal and signature. A change to a shared claim revision invalidates competing offers.
+
+The six-copy browser batch records edition IDs at issuance. The copy-comparison rehearsal uses the same NaKyoung edition for PC-002 and PC-006 with distinct fictional inspection records. Compare them in the wanted-card picker, confirmation and packing views. On the public testnet an inspection requires an independent warehouse record. A reference photograph illustrates the edition.
+
+The warehouse export includes chain, contract, batch, token, intake ID, inspection and claim revisions, recipient and manifest version. Staff select a mock scanned label and reconcile the holder before marking dispatch. The sample address stays on this device. Public transactions expose the wallet, contract and lock. Published explorer links remain accessible when live verification is unavailable.
+
+The economics calculator separates opening stock from new admissions and paid participant slots. Repeat use is optional. Public receipts document the historical testnet contract; the current browser build and automated checks are available from the project guide.

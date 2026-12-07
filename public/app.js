@@ -5,9 +5,10 @@ const roles=[...M.aliases,'Warehouse'];
 const names={local:'Local walkthrough',evm:'Browser EVM',base:'Base Sepolia'};
 let mode='local',chain=null,role=0,active=null,votes=[],cards=[],wishes=[...M.defaults],busy=false;
 let local=M.fresh(),receipts=[],baseAttached=false;
-try {const prior=JSON.parse(sessionStorage.getItem('biasloop.v1'));if(prior){local=prior.local;active=prior.active;wishes=prior.wishes;receipts=prior.receipts;}}catch{}
+try {const prior=JSON.parse(sessionStorage.getItem('biasloop.v1'));if(prior){local=prior.local;Offers.restore(prior.offers);active=prior.active;wishes=prior.wishes;receipts=prior.receipts;}}catch{}
 if(!local.cutoff)local.cutoff=M.now()+48*3600;
-function save(){if(mode==='local'){try{sessionStorage.setItem('biasloop.v1',JSON.stringify({local,active,wishes,receipts}));}catch{}}}
+local.batchId ||= crypto.randomUUID();
+function save(){if(mode==='local'){try{sessionStorage.setItem('biasloop.v1',JSON.stringify({local,active,offers:Offers.live(),wishes,receipts}));}catch{}}}
 const h=(s)=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function say(s){$('message').textContent=s;}
 function button(label,cmd,n='',disabled=false,cls=''){return '<button class="'+cls+'" data-do="'+cmd+'" data-id="'+h(n)+'" '+(disabled?'disabled':'')+'>'+h(label)+'</button>';}
@@ -21,11 +22,7 @@ function showTab(name){
 }
 async function sync(){
   cards=mode==='local'?local.cards:await chain.snapshot();
-  votes=[];
-  if(active){
-    try{M.current(cards,active);votes=mode==='local'?(local.approvals[M.key(active)]||[]):mode==='evm'?chain.signedHolders(active):await chain.approveList(active,cards);}
-    catch{votes=[];}
-  }
+  await Offers.syncVotes();
 }
 function render(){
   $('mode').textContent=names[mode];
@@ -52,6 +49,7 @@ function render(){
     }
   }
   $('proposal').innerHTML=proposalHTML;
+  $('otherOffers').innerHTML=Offers.links(null);
   Collection.renderStock();
   Gallery.draw();
   if($('cardDialog').open)showDetail(Number($('cardDialog').dataset.item));
@@ -93,12 +91,12 @@ async function action(cmd,arg){
   const after=mode==='local'?local.cards:await chain.snapshot();
   receipts.push({method:operation,diff:Desk.diff(before,after,Array.isArray(arg?.ids)?arg.ids:[arg]),label:label+' · '+(roles[role]||'relay'),hash,who,status:mode==='local'?'Simulated':mode==='evm'&&cmd==='consent'?'Signed off-chain':cmd==='settle'?'Settled':'Confirmed'});
   const receipt=receipts.at(-1);
-  if(cmd==='settle'){receipt.value=Exchange.outcome(before,after,arg.ids);active=null;}
+  if(cmd==='settle'){receipt.value=Exchange.outcome(before,after,arg.ids);Offers.dismiss();}
   Desk.notify(receipt);
   say(label+'.');
 }
 async function bind(address){
-  const previous=chain.loaded();await chain.attach(address);if(previous&&previous.toLowerCase()!==address.toLowerCase()){Packing.clear();receipts=[];active=null;wishes=[...M.defaults];}baseAttached=true;
+  const previous=chain.loaded();await chain.attach(address);if(previous&&previous.toLowerCase()!==address.toLowerCase()){Packing.clear();Collection.reset();Offers.clear();receipts=[];active=null;wishes=[...M.defaults];}baseAttached=true;
   $('address').value=address;$('contract').textContent='Contract · '+address;
   role=chain.holder()>=0?chain.holder():(chain.isIssuer()?6:-1);
 }
@@ -112,7 +110,7 @@ async function network(next,editions=null){
   const old=chain;
   if(old?.raw?.removeListener && old.handle){for(const event of ['accountsChanged','chainChanged'])old.raw.removeListener(event,old.handle);}
   if(old?.mode==='evm')await old.raw.disconnect?.();
-  Packing.clear();Exchange.clearSession();chain=prepared;mode=next;receipts=[];active=null;wishes=[...M.defaults];baseAttached=false;$('contract').textContent='';
+  Packing.clear();Collection.reset();Offers.clear();Exchange.clearSession();chain=prepared;mode=next;receipts=[];active=null;wishes=[...M.defaults];baseAttached=false;$('contract').textContent='';
   role=mode==='base'?-1:0;
   if(mode==='base'){
     chain.handle=()=>location.reload();
@@ -120,9 +118,9 @@ async function network(next,editions=null){
     if(/^0x[0-9a-f]{40}$/i.test(q.get('contract')||'')){await bind(q.get('contract'));loadShared();}
   }
   if(mode==='evm'){$('contract').textContent='Session contract · '+await chain.address();receipts=[...chain.startup];}
-  if(mode==='local'){try{const saved=JSON.parse(sessionStorage.getItem('biasloop.v1'));if(saved){local=saved.local;active=saved.active;wishes=saved.wishes;receipts=saved.receipts;}}catch{}}
-  if(mode==='local'&&!local.cutoff)local.cutoff=M.now()+48*3600;
-  if(mode==='evm'){await sync();active=Batch.propose([1,2,3]);}
+  if(mode==='local'){try{const saved=JSON.parse(sessionStorage.getItem('biasloop.v1'));if(saved){local=saved.local;Offers.restore(saved.offers);active=saved.active;wishes=saved.wishes;receipts=saved.receipts;}}catch{}}
+  if(mode==='local'){local.cutoff ||= M.now()+48*3600;local.batchId ||= crypto.randomUUID();}
+  if(mode==='evm'){await sync();Offers.review([1,2,3]);}
   say(names[mode]+' ready.');
 }
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{goTo(b.dataset.tab);});
@@ -142,11 +140,11 @@ Shelf.init();
 $('stock').onclick=e=>{const b=e.target.closest('[data-open-card]'),offer=e.target.closest('[data-box-offer]');
   if(b)openCard(Number(b.dataset.openCard));
   if(offer&&!busy){const id=Number(offer.dataset.boxOffer),item=cards.find(c=>c.id===id&&c.status===1&&c.owner===role);if(!item||Batch.closed())return;
-    if(mode==='local'){local.offers??={};local.offers[role]=id;}
+    Collection.offer(id);
     const ring=Collection.matches().rings.find(r=>r.includes(id));
-    if(!Batch.pendingSigned()){if(!ring){active=null;votes=[];}else if(!active||active.ids.join()!==ring.join()){active=Batch.propose(ring);votes=[];}}
+    Offers.review(ring);
     goTo('exchange');save();task(async()=>{await sync();});}};
-for(const id of ['role','stockRole','galleryRole','browseRole']) $(id).onchange=e=>{if(busy){render();return;}role=Number(e.target.value);render();};
+for(const id of ['role','stockRole','galleryRole','browseRole']) $(id).onchange=e=>{if(busy){render();return;}role=Number(e.target.value);Offers.forRole(role);render();if(mode==="base")task(sync);};
 $('rule').onchange=()=>Exchange.run(false);
 $('wish').onchange=e=>{if(role<0||role>5)return;wishes[role]=Number(e.target.value);render();save();say('Preference saved. Existing signed offers retain their exact terms until withdrawn or expired.');};
 document.querySelector('main').addEventListener('click',e=>{
@@ -154,14 +152,15 @@ document.querySelector('main').addEventListener('click',e=>{
   if(['consent','claim'].includes(b.dataset.do)){if(!busy)Desk.confirm(b.dataset.do,Number(b.dataset.id));return;}
   task(async()=>{
     const cmd=b.dataset.do,n=b.dataset.id;
-    if(cmd==='review'){if(Batch.closed())throw Error('Swap window closed.');if(Batch.pendingSigned()){say('The current proposal has signatures. Settle or withdraw it before opening another offer.');return;}active=Batch.propose(n.split(',').map(Number));say('Review the card each person receives before approving.');}
+    if(cmd==='review'){if(Batch.closed())throw Error('Swap window closed.');Offers.review(n.split(',').map(Number));say('Review the card each person receives before approving.');}
+    else if(cmd==='saved-offer')Offers.open(n);
     else if(cmd==='check'){
       const who=active?.ids.map(id=>cards.find(c=>c.id===id)?.owner)||[];
       try{if(mode==='local')M.change(local,'settle',role,active);else if(mode==='evm')await chain.signedSettlement(active,true);else await chain.checkSettlement(active);
         receipts.push({label:'Settlement check',status:'Eligible',who});say('Current approvals allow settlement.');
       }catch(e){const reason=e.reason||e.shortMessage||e.message;receipts.push({label:'Settlement check',status:'Preflight blocked',reason,who});say('Settlement blocked: '+reason);}
     }
-    else if(cmd==='dismiss'){active=null;say('Proposal dismissed.');}
+    else if(cmd==='dismiss'){Offers.dismiss();say('Proposal dismissed.');}
     else if(cmd==='share'){
       const u=new URL(location.href);u.search='';u.searchParams.set('contract',await chain.address());u.searchParams.set('loop',JSON.stringify(active));await navigator.clipboard.writeText(u.href);say('Proposal link copied. Other holders can open it and connect to Base Sepolia.');
     }else await action(cmd,['settle','consent'].includes(cmd)?active:Number(n));
@@ -176,8 +175,8 @@ $('attachProof').onclick=()=>task(async()=>{
 $('attach').onclick=()=>task(async()=>{await bind($('address').value.trim());loadShared();say('Contract loaded.');});
 $('deploy').onclick=()=>task(async()=>{const addr=await chain.deploy();await bind(addr);receipts.push(chain.startup.at(-1));say('Contract deployed. The issuer can now open the six-card batch.');});
 $('issue').onclick=()=>task(async()=>{const tx=await chain.open($('holders').value.trim().split(/[\s,]+/));await bind(await chain.address());receipts.push({label:'Six demo claims issued',hash:tx,who:[0,1,2,3,4,5,6],status:'Confirmed'});say('Batch opened.');});
-$('reset').onclick=()=>task(async()=>{if(mode!=='local'){say('Switch to Local walkthrough to reset its sample data.');return;}Packing.clear();local=M.fresh();active=null;wishes=[...M.defaults];receipts=[];role=0;say('Walkthrough reset.');});
+$('reset').onclick=()=>task(async()=>{if(mode!=='local'){say('Switch to Local walkthrough to reset its sample data.');return;}Packing.clear();Collection.reset();Offers.clear();local=M.fresh();local.batchId=crypto.randomUUID();active=null;wishes=[...M.defaults];receipts=[];role=0;say('Walkthrough reset.');});
 if(q.has('contract')){showTab('network');say('Connect to Base Sepolia to load the shared contract and proposal.');}
 Packing.init();Exchange.init();Desk.init();
-save();sync().then(async()=>{render();if(!q.has('contract'))await task(()=>network('evm'));});
+sync().then(async()=>{save();render();if(!q.has('contract'))await task(()=>network('evm'));});
 setInterval(()=>{if(mode==='base'&&baseAttached&&!busy){task(async()=>{say('Testnet state refreshed.');});}else if(active&&!busy){render();}},20000);

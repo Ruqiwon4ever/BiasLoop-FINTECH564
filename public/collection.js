@@ -1,9 +1,14 @@
 'use strict';
 const Collection = (() => {
+  const selectedHoldings = new Map();
   const collector = () => role >= 0 && role < M.aliases.length;
   function holding(owner=role) {
     const mine=cards.filter(c=>c.owner===owner && c.status===1);
-    return mine.find(c=>mode==='local' && c.id===local.offers?.[owner]) || mine[0];
+    return mine.find(c=>c.id===(mode==='local'?local.offers?.[owner]:selectedHoldings.get(owner))) || mine[0];
+  }
+  function offer(id) {
+    if(mode==='local'){local.offers??={};local.offers[role]=id;}
+    else selectedHoldings.set(role,id);
   }
   function wanted(owner=role) {
     return mode==='local' && local.wantRefs?.[owner] ? Shelf.byId(local.wantRefs[owner]) : Shelf.referenceFor(wishes[owner]+1);
@@ -39,7 +44,7 @@ const Collection = (() => {
     $('stock').innerHTML=list.map(item=>{
       const ref=Shelf.referenceFor(item.id);if(!ref)return '';
       const {m,c}=ref, act=item.status===1?button('Review shipping lock','claim',item.id,false,'primary'):staff?Packing.controls(item):'';
-      return '<article class="cardbox my-claim"><button class="claim-preview" aria-label="View '+h(m.name)+' card" data-open-card="'+item.id+'">'+Shelf.front(m,c,true)+'</button><div class="claim-copy"><p class="eyebrow">'+h(m.group.name)+' · '+h(m.name)+'</p><h3>'+h(c.album)+'</h3><p>'+h(c.variant)+'</p><div class="claim-status"><span class="tag">'+(item.status===2?'Locked for shipping':M.states[item.status])+'</span><small>Claim #'+String(item.id).padStart(3,'0')+'</small></div>'+(staff?'<p><strong>Ship to '+h(roles[item.owner])+'</strong> · Final claim holder</p>':'')+(!staff&&item.status===1&&!Batch.closed()?'<button data-box-offer="'+item.id+'">Offer this claim</button>':'')+act+'<p class="dispatch-note">One redemption locks this claim against future transfers. The warehouse verifies the physical item and handles delivery or damage evidence off-chain.</p></div></article>';
+      return '<article class="cardbox my-claim"><button class="claim-preview" aria-label="View '+h(m.name)+' card" data-open-card="'+item.id+'">'+Shelf.front(m,c,true)+'</button><div class="claim-copy"><p class="eyebrow">'+h(m.group.name)+' · '+h(m.name)+'</p><h3>'+h(c.album)+'</h3><p>'+h(c.variant)+'</p>'+Intake.fields(item)+'<div class="claim-status"><span class="tag">'+(item.status===2?'Locked for shipping':M.states[item.status])+'</span><small>Claim #'+String(item.id).padStart(3,'0')+'</small></div>'+(staff?'<p><strong>Ship to '+h(roles[item.owner])+'</strong> · Final claim holder</p>':'')+(!staff&&item.status===1&&!Batch.closed()?'<button data-box-offer="'+item.id+'">Offer this claim</button>':'')+act+'<p class="dispatch-note">One redemption locks this claim against future transfers. The warehouse verifies the physical item and handles delivery or damage evidence off-chain.</p></div></article>';
     }).join('')||'<p class="empty">'+(staff?'No claims are waiting for dispatch.':role<0?'Connect a registered holder wallet to see its claims.':'You have no issued claims in this batch.')+'</p>';
   }
   let side='',scope='';
@@ -69,6 +74,9 @@ const Collection = (() => {
     });
     if(side==='holding')rows.sort((a,b)=>Number(mineIds.has(b.c.id))-Number(mineIds.has(a.c.id)));
     const choices=rows.flatMap(ref=>{
+      if(side==='wanted' && scope==='available'){
+        return cards.filter(x=>x.status===1 && x.owner!==role && Shelf.referenceFor(x.id)?.c.id===ref.c.id).map(copy=>({...ref,copy}));
+      }
       if(side!=='holding')return [ref];
       const copies=mine.filter(copy=>Shelf.referenceFor(copy.id)?.c.id===ref.c.id);
       return copies.length?copies.map(copy=>({...ref,copy})): [ref];
@@ -77,7 +85,7 @@ const Collection = (() => {
     $('pickPage').value=page;
     $('pickCount').textContent=choices.length+(choices.length===1?' card · Page ':' cards · Page ')+page+' of '+pages;
     $('pickPrev').disabled=page<=1;$('pickNext').disabled=page>=pages;
-    $('pickItems').innerHTML=choices.slice((page-1)*12,page*12).map(({m,c,copy})=>'<button class="pick-tile" data-select-ref="'+c.id+'" data-copy="'+(copy?.id||'')+'"><span class="scan">'+Shelf.front(m,c)+'</span><small>'+h(m.group.name)+' · '+h(m.name)+'</small><strong>'+h(c.album)+'</strong><span>'+h(c.variant)+'</span>'+(copy?'<b>Claim #'+String(copy.id).padStart(3,'0')+'</b>':side==='holding'?'<b>Add demo copy</b>':'')+'</button>').join('')||'<p class="empty">No cards match this selection.</p>';
+    $('pickItems').innerHTML=choices.slice((page-1)*12,page*12).map(({m,c,copy})=>'<button class="pick-tile" data-select-ref="'+c.id+'" data-copy="'+(copy?.id||'')+'"><span class="scan">'+Shelf.front(m,c)+'</span><small>'+h(m.group.name)+' · '+h(m.name)+'</small><strong>'+h(c.album)+'</strong><span>'+h(c.variant)+'</span>'+(copy?'<b>Claim #'+String(copy.id).padStart(3,'0')+'</b>'+Intake.fields(copy):side==='holding'?'<b>Add demo copy</b>':'')+'</button>').join('')||'<p class="empty">No cards match this selection.</p>';
   }
   function choose(id,copyId){
     const ref=Shelf.byId(id);if(!ref||!collector()||busy)return;
@@ -88,14 +96,14 @@ const Collection = (() => {
         local.cards.push(item);cards=local.cards;Shelf.mark('own',id,true);
       }
       if(!item)return;
-      if(mode==='local'){local.offers??={};local.offers[role]=item.id;}
-    }else if(mode==='local'){local.wantRefs??={};local.wantRefs[role]=id;Shelf.mark('want',id,true);}
+      offer(item.id);
+    }else if(mode==='local'&&!copyId){local.wantRefs??={};local.wantRefs[role]=id;Shelf.mark('want',id,true);}
     else{
-      const item=cards.find(c=>c.owner!==role&&c.status===1&&Shelf.referenceFor(c.id)?.c.id===id);
-      if(!item)return;wishes[role]=item.id-1;
+      const item=cards.find(c=>(!copyId||c.id===copyId)&&c.owner!==role&&c.status===1&&Shelf.referenceFor(c.id)?.c.id===id);
+      if(!item)return;if(mode==='local'&&local.wantRefs)delete local.wantRefs[role];wishes[role]=item.id-1;
     }
     const ring=matches().rings.find(ids=>ids.includes(holding()?.id));
-    if(!Batch.pendingSigned() && (!active||!ring||active.ids.join()!==ring.join())){active=ring?Batch.propose(ring):null;votes=[];}
+    Offers.review(ring);
     $('pickDialog').close();save();render();
     say(Batch.pendingSigned()?'Selection saved. Your signed proposal remains active.':ring?'Matching loop available. Review the exact cards before approving.':'Selection saved. Waiting for a compatible offer in this batch.');
     if(mode!=='local')task(async()=>{await sync();});
@@ -111,5 +119,5 @@ const Collection = (() => {
       if(b?.id==='pickNext'||b?.id==='pickPrev'){$('pickPage').value=Number($('pickPage').value)+(b.id==='pickNext'?1:-1);drawPicker();$('pickDialog').scrollTop=0;}
     };
   }
-  return {holding,wanted,matches,matchingInputs,pairCard,renderPair,renderStock,init};
+  return {reset:()=>selectedHoldings.clear(),offer,holding,wanted,matches,matchingInputs,pairCard,renderPair,renderStock,init};
 })();

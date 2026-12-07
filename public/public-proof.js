@@ -41,7 +41,7 @@ const PublicProof=(()=>{
     try{
       if(BigInt(await rpc.send('eth_chainId',[]))!==84532n)throw Error('Expected Base Sepolia.');
       const code=await rpc.getCode(addr),digest=ethers.sha256(code);
-      if(code.toLowerCase()!==artifact.runtime.toLowerCase()&&!['0x717f951cb241ae0a4af0815758b8aa87f1ef9bcdc8b6a6887d2426f377348a2f','0xa93321dc8c0fa4100552ae1965c78448ed0a8ea7192aaf4fb66984cef56ab371','0xc27b210158d54bb4890baa7714939b99ec63ec09f10b9c3d4730817010aaa7e7'].includes(digest))throw Error('Unrecognized BiasLoop bytecode.');
+      if(code.toLowerCase()!==artifact.runtime.toLowerCase()&&!['0xc537eef01140a91631435a241d6b96fb0068c5ff576dbc63e43ebd19c27f1b72','0x717f951cb241ae0a4af0815758b8aa87f1ef9bcdc8b6a6887d2426f377348a2f','0xa93321dc8c0fa4100552ae1965c78448ed0a8ea7192aaf4fb66984cef56ab371','0xc27b210158d54bb4890baa7714939b99ec63ec09f10b9c3d4730817010aaa7e7'].includes(digest))throw Error('Unrecognized BiasLoop bytecode.');
       const [a,b,tx]=await Promise.all([rpc.getTransactionReceipt(yes),rpc.getTransactionReceipt(no),rpc.getTransaction(no)]);
       const transfers=validatePublicReceipts(addr,new ethers.Interface(artifact.abi),a,b,tx);
       const rows=[['Contract','address/'+addr],['Settled · three claims','tx/'+yes],['Reverted · zero transfers','tx/'+no]];
@@ -97,7 +97,14 @@ const PublicProof=(()=>{
   async function init(){
     $('makeProof').onclick=()=>run(publish);$('verifyProof').onclick=()=>run(()=>verify(read()));
     $('copyProof').onclick=()=>run(async()=>{if(!verified)return;const u=new URL(location.href);u.search='';['proof','ok','failed'].forEach((k,i)=>u.searchParams.set(k,verified[i]));u.hash='network';await navigator.clipboard.writeText(u.href);$('proofWork').textContent='Public evidence link copied.';});
-    let values;if(q.has('proof'))values=['proof','ok','failed'].map(k=>q.get(k));else try{values=JSON.parse(localStorage.getItem('biasloop.public.evidence'))||await (await fetch('base-proof.json')).json();}catch{}
+    let published;
+    try { published=await (await fetch('base-proof.json')).json(); } catch {}
+    if(Array.isArray(published) && /^0x[0-9a-f]{40}$/i.test(published[0]) &&
+       published.length===3 && published.slice(1).every(v=>/^0x[0-9a-f]{64}$/i.test(v))) {
+      const links=published.map((id,i)=>'<a href="'+explorer+(i?'tx/':'address/')+id+'" target="_blank" rel="noreferrer">'+['Contract','Successful settlement','Rejected settlement'][i]+'</a>');
+      $('proofFallback').innerHTML='<details><summary>Published explorer links</summary><p>'+links.join(' · ')+'</p><small>These saved links remain available while live verification is pending or unavailable.</small></details>';
+    }
+    let values;if(q.has('proof'))values=['proof','ok','failed'].map(k=>q.get(k));else try{values=JSON.parse(localStorage.getItem('biasloop.public.evidence'))||published;}catch{}
     if(values?.length===3&&values.every(Boolean)){fill(values);await run(()=>verify(values));}
     else $('proofRecords').textContent='Public settlement evidence is pending. Browser EVM receipts belong to this session.';
   }
