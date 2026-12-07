@@ -87,7 +87,7 @@ const Shelf = (() => {
     return Collection.pairCard(referenceFor(id),label,'data-ex-claim="'+id+'"','<span class="serial">Claim #'+String(id).padStart(3,'0')+'</span>');
   }
   function swapLine(c,next,approved) {
-    return '<div class="trade-line"><div class="trade-label"><strong>'+esc(M.aliases[c.owner])+'</strong><span class="'+(approved?'ok':'minor')+'">'+(approved?'Approved':'Pending')+'</span></div><div class="trade-pics">'+compact(c.id,'Gives')+'<span aria-hidden="true">→</span>'+compact(next.id,'Receives')+'</div></div>';
+    return '<div class="trade-line"><div class="trade-label"><strong>'+esc(M.aliases[c.owner])+'</strong><span class="'+(approved?'ok':'minor')+'">'+(approved?'Approved':'Pending')+'</span></div><div class="trade-pics">'+compact(c.id,'Gives')+'<span aria-hidden="true">→</span>'+compact(next.id,'Receives')+'</div>'+Batch.comparison(referenceFor(c.id),referenceFor(next.id))+'</div>';
   }
   function drawExchange(){
     if(!groups.length)return;

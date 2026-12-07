@@ -26,7 +26,7 @@ const Collection = (() => {
   function renderPair(){
     if(!collector()){$('visualPair').innerHTML='';return;}
     const give=holding(),take=wanted(),a=give?Shelf.referenceFor(give.id):null;
-    $('visualPair').innerHTML='<div class="trade-pics">'+pairCard(a,'My holding',(Batch.closed()?'disabled':'data-pick="holding"'),'<b class="choose-card">Choose holding</b>')+'<span class="swap-arrow" aria-hidden="true">⇄</span>'+pairCard(take,'My wanted card',(Batch.closed()?'disabled':'data-pick="wanted"'),'<b class="choose-card">Choose wanted card</b>')+'</div>';
+    $('visualPair').innerHTML='<div class="trade-pics">'+pairCard(a,'My holding',(Batch.closed()?'disabled':'data-pick="holding"'),'<b class="choose-card">Choose holding</b>')+'<span class="swap-arrow" aria-hidden="true">⇄</span>'+pairCard(take,'My wanted card',(Batch.closed()?'disabled':'data-pick="wanted"'),'<b class="choose-card">Choose wanted card</b>')+'</div>'+Batch.comparison(a,take);
   }
   function renderStock(){
     const staff=role===6, list=cards.filter(c=>staff?c.status===2:c.owner===role);

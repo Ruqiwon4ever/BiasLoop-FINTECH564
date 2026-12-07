@@ -2,3 +2,5 @@
 @media(min-width:1000px){#exchange{display:grid;grid-template-columns:minmax(0,1fr) 245px;column-gap:16px}#exchange>.sectionhead,#exchange>#window,#exchange>.visual-pair,#exchange>#binder{grid-column:1/-1}#exchange>.grid{grid-column:1}.trade-feed{grid-column:2;align-self:start;margin:0;position:sticky;top:12px}.proposal .pair-item{display:flex;flex-direction:column;align-items:stretch}.proposal .pair-item .pair-img{width:100%;height:235px;aspect-ratio:auto}}
 @media(max-width:700px){.member-batch,.loop-summary{flex-direction:column;align-items:flex-start}.member-batch .actions{margin:0}.window-strip,.member-batch,.loop-summary{padding:13px}.box-lower{grid-template-columns:1fr}.loop-map{width:150px}.head a.mode{font-size:12px;max-width:50%}.nav-box{margin-left:0}.window-strip small{display:block;margin:0}}
 
+
+.edition-comparison{border-left:3px solid #c68b54;padding:5px 9px;margin:8px 0 0;background:#faf4ed;color:#654326;font-size:13px}.window-strip .eyebrow{margin:0 0 5px}

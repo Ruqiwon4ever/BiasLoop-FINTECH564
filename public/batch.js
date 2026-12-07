@@ -34,10 +34,24 @@ const Batch=(()=>{
     const a=metadata(c);
     return '<dl class="edition-fields">'+[['Item',a.item],['Benefit',a.benefit],['Channel',a.shop],['Version',a.edition]].map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+h(v)+'</dd></div>').join('')+'</dl>';
   }
+  function comparison(give,take){
+    if(!give||!take)return '';
+    const a=metadata(give.c),b=metadata(take.c),differences=[];
+    if(give.c.album!==take.c.album)differences.push('different releases');
+    if(a.benefit!==b.benefit)differences.push(a.benefit+' → '+b.benefit);
+    if(a.shop!==b.shop && ![a.shop,b.shop].includes('Channel unlisted'))differences.push(a.shop+' → '+b.shop);
+    if(a.item!==b.item)differences.push(a.item+' → '+b.item);
+    if(a.edition!==b.edition && ![a.edition,b.edition].includes('Version unlisted'))differences.push(a.edition+' → '+b.edition);
+    return differences.length?'<p class="edition-comparison"><strong>Edition check</strong> · '+h(differences.join(' · '))+'</p>':'';
+  }
   function timeline(){
     if(!cards.length)return '<p class="minor">Load an issued batch to see its dispatch window.</p>';
     const end=cutoff(),stamp=end?new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Seoul',dateStyle:'medium',timeStyle:'short'}).format(new Date(end*1000))+' KST':'No batch cutoff in this contract version';
-    return '<section class="window-strip" aria-label="Pre-shipment window"><div><strong>Pre-shipment window</strong> <small>'+h(scope())+' · '+cards.length+' demo claims</small></div><ol><li>Inventory recorded</li><li class="'+(closed()?'':'current')+'">'+(closed()?'Swap window closed':'Swap window open')+'</li><li>Redeem & dispatch</li></ol><div class="window-note">'+h(stamp)+(end?' · <b data-timer="'+end+'"></b>':'')+'</div><p class="window-rules">A claim can be redeemed once. Swaps close at cutoff, and incomplete or expired proposals cannot settle.</p></section>';
+    const groups=[...new Set(cards.map(c=>Shelf.referenceFor(c.id)?.m.group.name).filter(Boolean))];
+    const group=groups.length===1?groups[0]:'Mixed collection';
+    const address=chain?.loaded()||'';
+    const batch=group+' · Warehouse demo batch'+(address?' · '+address.slice(0,6)+'…'+address.slice(-4):'');
+    return '<section class="window-strip" aria-label="Pre-shipment window"><p class="eyebrow">'+h(batch)+'</p><div><strong>Pre-shipment window</strong> <small>'+h(scope())+' · '+cards.length+' demo claims</small></div><ol><li>Inventory recorded</li><li class="'+(closed()?'':'current')+'">'+(closed()?'Swap window closed':'Swap window open')+'</li><li>Redeem & dispatch</li></ol><div class="window-note">'+h(stamp)+(end?' · <b data-timer="'+end+'"></b>':'')+'</div><p class="window-rules">A claim can be redeemed once. Swaps close at cutoff, and incomplete or expired proposals cannot settle.</p></section>';
   }
   function tick(){
     document.querySelectorAll('[data-timer]').forEach(el=>{
@@ -63,7 +77,12 @@ const Batch=(()=>{
     const group=ref.m.group,others=group.members.filter(m=>m!==ref.m);
     if(group.slug==='babymonster')others.sort((a,b)=>rank(a)-rank(b));
     function rank(m){const i=['ahyeon','asa','ruka'].indexOf(m.slug);return i<0?4:i;}
-    const companions=others.map(m=>m.cards.find(c=>availableCard(c)&&c.album===ref.c.album)||seed(m)).filter(Boolean);
+    const desired=metadata(ref.c);
+    function similarity(c){
+      const other=metadata(c);
+      return (c.album===ref.c.album?8:0)+(other.benefit===desired.benefit?4:0)+(other.item===desired.item?2:0)+(desired.edition!=='Version unlisted'&&desired.edition===other.edition?1:0);
+    }
+    const companions=others.map(m=>m.cards.filter(availableCard).sort((a,b)=>similarity(b)-similarity(a))[0]).filter(Boolean);
     if(companions.length<2)throw Error('This group needs two more identified photocard editions for the demo.');
     return [companions[0].id,ref.c.id,companions[1].id];
   }
@@ -118,5 +137,5 @@ const Batch=(()=>{
     let last=0;
     setInterval(()=>{const state=closed()?2:active&&active.deadline<=M.now()?1:0;if(last!==state&&!busy){last=state;render();}else tick();},1000);
   }
-  return {init,renderPanels,closed,cutoff,propose,badge,swappable,pills,releaseFields,timeline,memberIntro,detailActions,loopSummary,receiptHTML};
+  return {init,comparison,renderPanels,closed,cutoff,propose,badge,swappable,pills,releaseFields,timeline,memberIntro,detailActions,loopSummary,receiptHTML};
 })();
