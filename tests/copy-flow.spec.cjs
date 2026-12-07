@@ -51,9 +51,12 @@ test('the chosen physical copy survives the catalogue, approval, settlement and 
   const scan=page.getByLabel('Simulate a physical copy scan');
   await scan.selectOption({label:'PC-002 · NaKyoung · No visible crease'});
   await page.getByRole('button',{name:'Verify recipient and copy'}).click();
+  await expect(page.locator('#message')).toHaveText('Packing on hold. Scan the physical copy assigned to this claim.');
+  await expect(page.locator('#inventory')).not.toHaveAttribute('aria-busy','true');
   await expect(page.getByRole('button',{name:'Record demo dispatch'})).toBeDisabled();
   await scan.selectOption({label:'PC-006 · NaKyoung · Visible corner crease'});
   await page.getByRole('button',{name:'Verify recipient and copy'}).click();
+  await expect(page.locator('#stock')).toContainText('Recipient and scanned copy verified.');
   await page.getByRole('button',{name:'Record demo dispatch'}).click();
   await expect(page.locator('#stock')).toContainText('No claims are waiting');
   await page.getByText('Follow a warehouse copy',{exact:true}).click();
