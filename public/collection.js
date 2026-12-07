@@ -35,7 +35,7 @@ const Collection = (() => {
   function renderPair(){
     if(!collector()){$('visualPair').innerHTML='';return;}
     const give=holding(),take=wanted(),a=give?Shelf.referenceFor(give.id):null;
-    $('visualPair').innerHTML='<div class="trade-pics">'+pairCard(a,'My holding',(Batch.closed()?'disabled':'data-pick="holding"'),'<b class="choose-card">Choose holding</b>')+'<span class="swap-arrow" aria-hidden="true">⇄</span>'+pairCard(take,'My wanted card',(Batch.closed()?'disabled':'data-pick="wanted"'),'<b class="choose-card">Choose wanted card</b>')+'</div>'+Batch.comparison(a,take);
+    $('visualPair').innerHTML='<div class="trade-pics">'+pairCard(a,'My holding',(Batch.closed()?'disabled':'data-pick="holding"'),'<b class="choose-card">Choose holding</b>')+'<span class="swap-arrow" aria-hidden="true">⇄</span>'+pairCard(take,'My wanted card',(Batch.closed()?'disabled':'data-pick="wanted"'),((mode!=='local'||!local.wantRefs?.[role])&&cards.find(c=>c.id===wishes[role]+1)?Intake.fields(cards.find(c=>c.id===wishes[role]+1)):'')+'<b class="choose-card">Choose wanted card</b>')+'</div>'+Batch.comparison(a,take);
   }
   function renderStock(){
     const staff=role===6, list=cards.filter(c=>staff?c.status===2:c.owner===role);
@@ -102,6 +102,7 @@ const Collection = (() => {
       const item=cards.find(c=>(!copyId||c.id===copyId)&&c.owner!==role&&c.status===1&&Shelf.referenceFor(c.id)?.c.id===id);
       if(!item)return;if(mode==='local'&&local.wantRefs)delete local.wantRefs[role];wishes[role]=item.id-1;
     }
+    if (copyId && side==='wanted') ReviewTrial.observe('choose');
     const ring=matches().rings.find(ids=>ids.includes(holding()?.id));
     Offers.review(ring);
     $('pickDialog').close();save();render();

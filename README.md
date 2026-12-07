@@ -97,3 +97,13 @@ The six-copy browser batch records edition IDs at issuance. The copy-comparison 
 The warehouse export includes chain, contract, batch, token, intake ID, inspection and claim revisions, recipient and manifest version. Staff select a mock scanned label and reconcile the holder before marking dispatch. The sample address stays on this device. Public transactions expose the wallet, contract and lock. Published explorer links remain accessible when live verification is unavailable.
 
 The economics calculator separates opening stock from new admissions and paid participant slots. Repeat use is optional. Public receipts document the historical testnet contract; the current browser build and automated checks are available from the project guide.
+
+### Reviewing a physical copy and monthly cash
+
+Opening a catalog edition lists its identifiable copies without editing a wishlist. The current copy appears first, including when it has become locked. Only an explicit copy choice changes the preference. The swap confirmation names both IDs, identifies the image as an edition reference, and separates the service fee charged today from off-chain inspection information.
+
+In MY BOX, **Follow a warehouse copy** brings together baseline allocation, session approvals, ownership changes, lock, operator scan and simulated dispatch. Source labels distinguish contract actions and off-chain work. The warehouse can inspect the record even after dispatch clears the queue.
+
+Fan economics models settled triples and separates expected operating balance, outstanding participant fees and month-end cash. The three-unpaid-fee and one-cent-intake presets illustrate different risks. The single-swap collection example is independent.
+
+The project guide links to the paper’s original CI, the current release checks and the historical public proof. Its first-time user test records anonymous, tab-local observations only when a tester or moderator starts a session. Run the browser regression suite after building with `npx playwright install chromium` and `npm run test:ui`.

@@ -20,3 +20,14 @@ test('intake applies to untraded claims and the support shift is a floor', () =>
   assert.equal(calculate({...base,sponsored:5}),null);
   assert.equal(calculate({...base,triples:1.2}),null);
 });
+
+test('uncollected fees affect cash, while intake costs affect both cash and contribution', () => {
+  const partial=calculate({...base,unpaidFees:3});
+  assert.equal(partial.monthly,400);
+  assert.equal(partial.outstanding,450);
+  assert.equal(partial.cashBalance,-50);
+  assert.equal(calculate({...base,unpaidFees:0}).cashBalance,400);
+  assert.equal(calculate({...base,intakeCents:1}).monthly,-200);
+  assert.equal(calculate({...base,unpaidFees:601}),null);
+  assert.equal(calculate({...base,unpaidFees:1.2}),null);
+});

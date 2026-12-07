@@ -91,3 +91,18 @@
 }
 
 .missing-preview {display:grid;place-items:center;min-height:8rem;max-width:100%;padding:.75rem;color:#59495e;background:#f1edf2;text-align:center}
+
+#editionCopies {width:min(36rem,92vw);max-height:85vh;overflow:auto}
+.copy-option {display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem 0;border-top:1px solid #ded6df}
+.copy-option p,.copy-option b {margin:.2rem 0;font-size:.9rem}
+.approval-terms,.cash-totals {display:grid;grid-template-columns:minmax(7rem,1fr) minmax(7rem,1.35fr);gap:.5rem 1rem;padding:1rem;background:#f6f1f6;border-radius:.6rem}
+.approval-terms dd,.cash-totals dd {margin:0;font-weight:650}
+.photo-note,.trace-list small {display:block}
+.trace-panel,.evidence-block,.first-visit {margin:1rem 0}
+.trace-list li {padding:.4rem 0}
+.evidence-block table {width:100%;border-collapse:collapse;text-align:left}
+.evidence-block th,.evidence-block td {vertical-align:top;padding:.65rem;border-bottom:1px solid #ddd5df}
+.evidence-block caption {text-align:left;margin:.4rem 0;font-weight:600}
+.first-visit form:not([hidden]) {display:grid;gap:.65rem;max-width:40rem}
+.first-visit select,.first-visit textarea {width:100%}
+@media(max-width:480px){.copy-option{align-items:flex-start}.evidence-block td,.evidence-block th{padding:.4rem;overflow-wrap:anywhere}}

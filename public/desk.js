@@ -6,7 +6,7 @@ const Desk=(()=>{
   function pair(list,index){
     return '<div class="decision-pair">'+[list[index],list[(index+1)%list.length]].map((item,i)=>{
       const ref=Shelf.referenceFor(item.id);
-      return '<figure><figcaption>'+ (i?'You receive':'You give')+'</figcaption>'+(ref?Shelf.front(ref.m,ref.c,true)+'<b>'+h(ref.m.name)+' · '+h(ref.c.album)+'</b>'+Batch.releaseFields(ref.c)+Intake.fields(item):'Edition loading')+'<small>Claim '+tag(item.id)+' · revision '+item.rev+'</small></figure>';
+      return '<figure><figcaption>'+ (i?'You receive':'You give')+'</figcaption>'+(ref?Shelf.front(ref.m,ref.c,true)+'<small class="photo-note">Edition reference photo</small><b>'+h(ref.m.name)+' · '+h(ref.c.album)+'</b>'+Batch.releaseFields(ref.c)+Intake.fields(item):'Edition loading')+'<small>Claim '+tag(item.id)+' · revision '+item.rev+'</small></figure>';
     }).join('')+'</div>';
   }
   function triangle(flow,path){
@@ -52,12 +52,17 @@ const Desk=(()=>{
     $('copyStudy').disabled=mode==='base';Exchange.draw();Batch.tick();
   }
   function terms(){return mode==='evm'?'Your signature stays in this browser until every holder signs. Signing costs $0.00. The demo relayer submits one settlement transaction.':mode==='base'?'Your connected wallet submits the approval and shows the test ETH network fee.':'This walkthrough records a simulated approval on this device.';}
+  function authorization(list,index) {
+    const give=Intake.forItem(list[index]), take=Intake.forItem(list[(index+1)%list.length]);
+    return '<dl class="approval-terms"><dt>You authorize</dt><dd>Give '+h(give.label)+' and receive '+h(take.label)+' in this proposal.</dd>'+
+      '<dt>Charged today</dt><dd>$0.00 service fee. Inspection and proposed pricing are off-chain information.</dd></dl>';
+  }
   function confirm(cmd,id){
     const list=items(),i=list.findIndex(c=>c.owner===role),c=cards.find(x=>x.id===id);
     if(cmd==='consent'&&(i<0||votes.includes(role))||cmd==='claim'&&(!c||c.owner!==role||c.status!==1))return;
     pending={cmd,id,role,mode,chain,rev:c?.rev,key:active&&M.key(active)};
     $('decisionTitle').textContent=cmd==='consent'?'Confirm your exchange':'Review shipping lock';
-    $('decisionBody').innerHTML=cmd==='consent'?pair(list,i)+'<p>'+terms()+'</p><p>The proposed service fee is $1.50 per person on successful settlement. This demo charges $0. If a holder withdraws or the offer expires within 24 hours, no cards move.</p><details><summary>Signature and execution details</summary><p>The Browser EVM signature covers the ordered claim IDs, revisions and deadline for this chain and contract. The inspection and proposed fee appear here as off-chain information. This signature does not authorize a charge or certify a physical inspection.</p></details><div class="actions"><button data-dismiss>Cancel</button><button class="primary" data-commit>Confirm as '+h(roles[role])+'</button></div>':'<p>Claim '+tag(id)+' will be permanently locked against further transfers. Only the warehouse can mark it dispatched. This demo uses a fictional delivery destination.</p><div class="actions"><button data-dismiss>Keep swappable</button><button data-shipping-next class="primary">Continue to delivery details</button></div>';
+    $('decisionBody').innerHTML=cmd==='consent'?pair(list,i)+authorization(list,i)+'<p>'+terms()+'</p><p>The proposed service fee is $1.50 per person on successful settlement. This demo charges $0. If a holder withdraws or the offer expires within 24 hours, no cards move.</p><details><summary>Signature and execution details</summary><p>The Browser EVM signature covers the ordered claim IDs, revisions and deadline for this chain and contract. The inspection and proposed fee appear here as off-chain information. This signature does not authorize a charge or certify a physical inspection.</p></details><div class="actions"><button data-dismiss>Cancel</button><button class="primary" data-commit>Confirm as '+h(roles[role])+'</button></div>':'<p>Claim '+tag(id)+' will be permanently locked against further transfers. Only the warehouse can mark it dispatched. This demo uses a fictional delivery destination.</p><div class="actions"><button data-dismiss>Keep swappable</button><button data-shipping-next class="primary">Continue to delivery details</button></div>';
     $('decisionDialog').showModal();
   }
   async function shippingDraft(p,destination){
@@ -113,7 +118,8 @@ const Desk=(()=>{
       $('processingRoute').value=example==='target'?'target':'domestic';
       $('minimumShift').checked=example==='slow';
       $('eventCount').value=4;$('sponsoredCount').value=2;
-      $('openingCount').value='0';$('repeatTrades').checked=false;$('admittedCount').value=+$('saleCount').value*3;$('intakeCost').value='0.00';
+      $('openingCount').value='0';$('repeatTrades').checked=false;$('admittedCount').value=+$('saleCount').value*3;$('intakeCost').value=example==='intake'?'0.01':'0.00';
+      $('unpaidFees').value=example==='unpaid'?'3':'0';
       money();
     };
     $('closeDecision').onclick=()=>$('decisionDialog').close();
@@ -135,8 +141,8 @@ const Desk=(()=>{
       }
       if(b.hasAttribute('data-commit')&&pending&&!busy){const p=pending,d=$('mockDestination')?.value;$('decisionDialog').close();task(()=>commit(p,d));}
     });
-    for(const id of ['swapcost','bookvalue','singlePrice','saleCount','processingRoute','eventCount','sponsoredCount','minimumShift','admittedCount','openingCount','repeatTrades','intakeCost'])$(id).addEventListener('input',money);
-    $('bookslider').oninput=()=>{$('bookvalue').value=$('bookslider').value;economics();money();};money();PublicProof.init();
+    for(const id of ['swapcost','bookvalue','singlePrice','saleCount','processingRoute','eventCount','sponsoredCount','minimumShift','admittedCount','openingCount','repeatTrades','intakeCost','unpaidFees'])$(id).addEventListener('input',money);
+    $('bookslider').oninput=()=>{$('bookvalue').value=$('bookslider').value;economics();money();};money();PublicProof.init();ReviewTrial.init();
   }
   return {init,render,triangle,diff,notify,confirm};
 })();

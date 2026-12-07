@@ -66,11 +66,11 @@ const Batch=(()=>{
   }
   function memberIntro(m){
     const issued=m.cards.filter(c=>swappable(c.id)).length;
-    return '<div class="member-batch"><div><p class="eyebrow">'+(issued?'Active event batch':'Catalog preview · wishlist only')+'</p><h3>'+ (issued?issued+' swappable edition'+(issued===1?'':'s')+' in this batch':'Try the warehouse swap')+'</h3><p>'+(issued?'Inspect a stored claim to choose an exact edition.':'No open warehouse claims for these editions here. Visit the tripleS pool or start a fresh edition-specific rehearsal.')+'</p></div><div class="actions">'+(issued?'<button class="primary" data-live-ref="'+m.cards.find(c=>swappable(c.id)).id+'">Review a swappable claim</button>':demoButton(seed(m))+'<button data-active-tour>Open tripleS tour swap pool →</button>')+'</div></div>';
+    return '<div class="member-batch"><div><p class="eyebrow">'+(issued?'Active event batch':'Catalog preview · wishlist only')+'</p><h3>'+ (issued?issued+' swappable edition'+(issued===1?'':'s')+' in this batch':'Try the warehouse swap')+'</h3><p>'+(issued?'Inspect a stored claim to choose an exact edition.':'No open warehouse claims for these editions here. Visit the tripleS pool or start a fresh edition-specific rehearsal.')+'</p></div><div class="actions">'+(issued?'<button class="primary" data-live-ref="'+m.cards.find(c=>swappable(c.id)).id+'">View available copies</button>':demoButton(seed(m))+'<button data-active-tour>Open tripleS tour swap pool →</button>')+'</div></div>';
   }
   function detailActions(c){
     const [status]=badge(c.id),enabled=availableCard(c);
-    if(swappable(c.id))return '<div class="edition-actions"><b>'+h(status)+'</b><p>This edition has a warehouse demo claim in this batch. Review the copy and its inspection record.</p><button class="primary" data-live-ref="'+h(c.id)+'">Review this edition in Exchange</button></div>';
+    if(copies(c.id).length)return '<div class="edition-actions"><b>'+h(status)+'</b><p>Compare the available copies and their inspection records.</p><button class="primary" data-live-ref="'+h(c.id)+'">View copies of this edition</button></div>';
     return '<div class="edition-actions"><b>'+h(status)+'</b><p>'+(enabled?'Start a fresh browser EVM batch with this exact edition as the card you receive.':'Save this catalog item to your binder or try the tripleS photocard batch.')+'</p>'+demoButton(enabled?c:null)+'</div>';
   }
   function makeEditions(ref){
@@ -94,16 +94,56 @@ const Batch=(()=>{
     if($('albumDialog').open)$('albumDialog').close();
     goTo('exchange');say('Three claims are ready. Compare your offer and the card you receive, then approve.');
   }
-  async function reviewLive(id){
+  let reviewing = null;
+  function copyList() {
+    if (!reviewing) return;
+    const edition = reviewing.edition;
+    const selected = wishes[role] + 1;
+    const items = copies(edition).sort((a,b) => Number(b.id === selected) - Number(a.id === selected) || a.id-b.id);
+    const holder = role >= 0 && role < M.aliases.length;
+    $('editionCopyRows').innerHTML = items.map(item => {
+      const inspection = Intake.forItem(item);
+      const current = holder && item.id === selected;
+      const available = holder && canBe(role) && !closed() && item.status === 1 && item.owner !== role;
+      const status = closed() ? 'Swap window closed' : item.status !== 1 ? M.states[item.status] : item.owner === role ? 'In your MY BOX' : 'Available';
+      const note = current && !available ? 'Your selected copy is unavailable for this exchange.' : current ? 'Currently selected' : '';
+      return '<article class="copy-option"><div><strong>'+h(inspection.label)+'</strong> · '+h(roles[item.owner])+
+        '<p>'+h(inspection.condition)+' · '+h(status)+'</p>'+ (note?'<b>'+h(note)+'</b>':'')+
+        '</div><button data-choose-edition-copy="'+item.id+'"'+(available?'':' disabled')+'>Choose '+h(inspection.label)+'</button></article>';
+    }).join('') || '<p>No copies of this edition are in the current batch.</p>';
+  }
+  async function reviewLive(edition) {
     await sync();
-    const stock=copies(id).filter(c=>c.status===1);
-    if(!stock.length||closed())throw Error('This claim has been locked or the exchange window has closed.');
-    const item=stock.find(c=>c.owner!==role)||stock[0];
-    if(role>=0&&role<6&&item.owner!==role)wishes[role]=item.id-1;
-    const ring=Collection.matches().rings.find(r=>r.includes(item.id)&&r.some(n=>cards.find(c=>c.id===n)?.owner===role));
+    const ref = Shelf.byId(edition);
+    if (!ref) return;
+    reviewing = {edition,role,chain,mode,batch:local.batchId};
+    if ($('albumDialog').open) $('albumDialog').close();
+    $('editionCopyName').textContent = ref.m.name+' · '+ref.c.album;
+    copyList();
+    $('editionCopies').showModal();
+  }
+  async function chooseReviewedCopy(id) {
+    const context = reviewing;
+    await sync();
+    if (!context || context.mode!==mode || context.chain!==chain || context.role!==role || context.batch!==local.batchId) {
+      $('editionCopies').close();
+      throw Error('The batch or collector changed. Open the edition again.');
+    }
+    const item = copies(context.edition).find(c=>c.id===id);
+    if (!item || closed() || item.status!==1 || item.owner===role || role<0 || role>=6 || !canBe(role)) {
+      copyList();
+      $('copyNotice').textContent='This copy is unavailable. Your wishlist has not changed.';
+      return;
+    }
+    if (mode==='local' && local.wantRefs) delete local.wantRefs[role];
+    wishes[role] = item.id-1;
+    ReviewTrial.observe("choose");
+    const ring = Collection.matches().rings.find(ids => ids.some((out,i) =>
+      cards.find(c=>c.id===out)?.owner===role && ids[(i+1)%ids.length]===item.id));
     Offers.review(ring);
-    if($('albumDialog').open)$('albumDialog').close();
-    goTo('exchange');say(ring?'Review the exact transfers and existing approvals.':'This claim is in storage. A compatible loop is still needed.');
+    $('editionCopies').close();
+    goTo('exchange');
+    say('Selected '+Intake.forItem(item).label+'. '+(ring?'Review your swap.':'Waiting for a compatible offer.'));
   }
   function pendingSigned(){
     if(!active||!votes.length||closed())return false;
@@ -134,9 +174,15 @@ const Batch=(()=>{
     $('boxStatus').textContent=(closed()?'Window closed':verified()?'Contract claims':'Simulated claims')+' · '+scope();tick();
   }
   function init(){
+    $('closeEditionCopies').onclick=()=>$('editionCopies').close();
+    $('editionCopies').onclose=()=>{reviewing=null;$('copyNotice').textContent='';};
+    $('editionCopyRows').onclick=e=>{
+      const button=e.target.closest('[data-choose-edition-copy]');
+      if(button)task(()=>chooseReviewedCopy(Number(button.dataset.chooseEditionCopy)));
+    };
     document.addEventListener('click',e=>{const b=e.target.closest('[data-demo-edition]');if(b)task(()=>launch(b.dataset.demoEdition));const live=e.target.closest('[data-live-ref]');if(live)task(()=>reviewLive(live.dataset.liveRef));});
     let last=0;
     setInterval(()=>{const state=closed()?2:active&&active.deadline<=M.now()?1:0;if(last!==state&&!busy){last=state;render();}else tick();},1000);
   }
-  return {init,tick,metadata,pendingSigned,comparison,renderPanels,closed,cutoff,propose,badge,swappable,pills,releaseFields,timeline,memberIntro,detailActions,loopSummary,receiptHTML};
+  return {init,tick,copyList,metadata,pendingSigned,comparison,renderPanels,closed,cutoff,propose,badge,swappable,pills,releaseFields,timeline,memberIntro,detailActions,loopSummary,receiptHTML};
 })();

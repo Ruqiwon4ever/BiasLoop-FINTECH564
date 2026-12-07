@@ -21,6 +21,21 @@ if (process.exitCode) process.exit(process.exitCode);
 const contract = result.contracts['BiasLoop.sol'].BiasLoop;
 fs.mkdirSync(out, {recursive:true});
 fs.cpSync(path.join(root,'public'), out, {recursive:true});
+// A file-upload deployment can supply the same provenance as a Git-triggered build.
+const provenancePath=path.join(root,'.build-release.json');
+const provenance=fs.existsSync(provenancePath)?JSON.parse(fs.readFileSync(provenancePath,'utf8')):{};
+const sha=provenance.sha || process.env.VERCEL_GIT_COMMIT_SHA || process.env.GITHUB_SHA || '';
+const run=String(provenance.run || process.env.GITHUB_RUN_ID || '');
+if (/^[a-f0-9]{40}$/.test(sha)) {
+  const project='https://github.com/Ruqiwon4ever/BiasLoop-FINTECH564';
+  const checks=/^[0-9]+$/.test(run)?project+'/actions/runs/'+run:project+'/commit/'+sha+'/checks';
+  const page=path.join(out,'index.html');
+  const html=fs.readFileSync(page,'utf8')
+    .replace('<span id="releaseVersion"></span>','<span id="releaseVersion">· '+sha.slice(0,7)+'</span>')
+    .replace('Build provenance is included with the published release.',
+      '<a target="_blank" rel="noreferrer" href="'+project+'/tree/'+sha+'">Release source ↗</a> · <a target="_blank" rel="noreferrer" href="'+checks+'">Checks for this release ↗</a>');
+  fs.writeFileSync(page,html);
+}
 fs.copyFileSync(path.join(root,'contracts/BiasLoop.sol'), path.join(out,'BiasLoop.sol'));
 fs.writeFileSync(path.join(out,'contract.json'), JSON.stringify({
   abi: contract.abi, bytecode: '0x' + contract.evm.bytecode.object,

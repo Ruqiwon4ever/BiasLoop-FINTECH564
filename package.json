@@ -7,7 +7,8 @@
     "build": "node scripts/build.cjs && node scripts/cache-photos.cjs && node scripts/cache-archive.cjs",
     "test": "node --test tests/model.test.cjs tests/archive.test.cjs tests/event-costs.test.cjs tests/fulfillment.test.cjs",
     "test:evm": "npm run build && node --test tests/evm.test.cjs",
-    "start": "node scripts/serve.cjs"
+    "start": "node scripts/serve.cjs",
+    "test:ui": "playwright test --config=tests/playwright.config.cjs"
   },
   "dependencies": {
     "@openzeppelin/contracts": "5.0.2",
@@ -15,5 +16,8 @@
     "ganache": "7.9.2",
     "solc": "0.8.30",
     "sharp": "0.34.3"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.56.1"
   }
 }

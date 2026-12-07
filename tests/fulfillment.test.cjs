@@ -59,9 +59,9 @@ test('warehouse verification requires recipient and scoped copy, and manifest pr
   const listeners={};const stock={addEventListener:(k,cb)=>listeners[k]=cb,querySelector:()=>null};
   const ctx=vm.createContext({cards:rows,roles:model.aliases,mode:'local',chain:null,
     local:{batchId:'example'},role:6,canBe:()=>true,busy:false,sync:async()=>{},say:()=>{},
-    Collection:{renderStock:()=>{}},$:()=>stock});
+    receipts:[],Collection:{renderStock:()=>{}},$:()=>stock});
   const run=code=>vm.runInContext(code,ctx);
-  for(const file of ['intake','packing'])run(fs.readFileSync(path.join(__dirname,'../public/'+file+'.js'),'utf8'));
+  for(const file of ['intake','claim-history','packing'])run(fs.readFileSync(path.join(__dirname,'../public/'+file+'.js'),'utf8'));
   run('Packing.init()');
   const pick=(scan,value)=>listeners.change({target:{closest:()=>({value,hasAttribute:()=>scan,dataset:scan?{packingScan:'2'}:{packingChoice:'2'}})}});
   const id=run('Intake.forItem(cards[1]).intake');
@@ -72,5 +72,7 @@ test('warehouse verification requires recipient and scoped copy, and manifest pr
   pick(true,id);await run('Packing.verify(2)');assert.equal(run('Packing.allowed(cards[1])'),true);
   const csv=run('Packing.manifest([cards[1]])');
   assert.ok(csv.includes(id)&&csv.includes('"manifest_version"')&&csv.includes('"verified"'));
+  assert.equal(run('ClaimHistory.eventsFor(2,receipts)[0].kind'),'scan');
+  assert.equal(run('ClaimHistory.eventsFor(1,receipts).length'),0);
   rows[1].rev++;assert.equal(run('Packing.allowed(cards[1])'),false);
 });

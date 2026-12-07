@@ -36,6 +36,7 @@ const Packing = (() => {
     const intake = Intake.forItem(item);
     if (!Intake.scanMatches(intake,scans.get(id))) throw Error('Packing on hold. Scan the physical copy assigned to this claim.');
     if (mode === 'base' && !await chain.finalizedLock(item)) throw Error('Packing on hold. The lock and recipient must appear in a finalized Base block. Try again later.');
+    ClaimHistory.scanned(item);
     reviewed.set(id, {owner:item.owner, rev:item.rev, intake:intake.intake});
     say(mode === 'base' ? 'Finalized testnet lock and draft recipient agree.' : 'The demo recipient and physical copy match the locked claim.');
   }

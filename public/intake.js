@@ -30,7 +30,7 @@ const Intake = (() => {
   }
   function fields(item) {
     const r = forItem(item);
-    return '<dl class="edition-fields intake-fields"><div><dt>'+ (r.network==='84532'?'Physical condition':'Condition · demo')+'</dt><dd>'+h(r.condition)+'</dd></div><div><dt>Warehouse copy</dt><dd>'+h(r.label)+'</dd></div></dl>';
+    return '<dl class="edition-fields intake-fields"><div><dt>'+ (r.network==='84532'?'Warehouse inspection · '+r.label:'Demo inspection · '+r.label)+'</dt><dd>'+h(r.condition)+'</dd></div><div><dt>Warehouse copy</dt><dd>'+h(r.label)+'</dd></div></dl>';
   }
   function scanMatches(expected, scanned) { return Boolean(scanned) && expected.intake === scanned; }
   return {classic, scope, record, forItem, fields, scanMatches};

@@ -56,7 +56,7 @@ function render(){
   Shelf.drawExchange();
   $('basebox').hidden=mode!=='base';$('issuebox').hidden=mode!=='base'||!baseAttached||chain.initialized()||!chain.isIssuer();
   $('modeDetails').textContent={local:'A local simulation with six roles. You control the demo. This tab keeps your walkthrough when refreshed.',evm:'The Solidity contract runs on a fresh in-browser Ethereum chain. Each action uses a test signer. Refreshing creates a new session.',base:'Public testnet mode. Wallet confirmations authorize real testnet transactions. Each browser keeps its own wish list.'}[mode];
-  Batch.renderPanels();Desk.render();Shelf.refreshMember();
+  Batch.renderPanels();Desk.render();ClaimHistory.render();if($('editionCopies').open)Batch.copyList();Shelf.refreshMember();
   Gallery.refresh();
 }
 async function task(fn){
@@ -91,7 +91,9 @@ async function action(cmd,arg){
   const after=mode==='local'?local.cards:await chain.snapshot();
   receipts.push({method:operation,diff:Desk.diff(before,after,Array.isArray(arg?.ids)?arg.ids:[arg]),label:label+' · '+(roles[role]||'relay'),hash,who,status:mode==='local'?'Simulated':mode==='evm'&&cmd==='consent'?'Signed off-chain':cmd==='settle'?'Settled':'Confirmed'});
   const receipt=receipts.at(-1);
+  Object.assign(receipt,{kind:cmd,network:mode,at:Date.now(),changes:ClaimHistory.changes(cmd,before,after,arg,role)});
   if(cmd==='settle'){receipt.value=Exchange.outcome(before,after,arg.ids);Offers.dismiss();}
+  if (cmd==='consent'||cmd==='claim') ReviewTrial.observe(cmd);
   Desk.notify(receipt);
   say(label+'.');
 }
@@ -177,6 +179,6 @@ $('deploy').onclick=()=>task(async()=>{const addr=await chain.deploy();await bin
 $('issue').onclick=()=>task(async()=>{const tx=await chain.open($('holders').value.trim().split(/[\s,]+/));await bind(await chain.address());receipts.push({label:'Six demo claims issued',hash:tx,who:[0,1,2,3,4,5,6],status:'Confirmed'});say('Batch opened.');});
 $('reset').onclick=()=>task(async()=>{if(mode!=='local'){say('Switch to Local walkthrough to reset its sample data.');return;}Packing.clear();Collection.reset();Offers.clear();local=M.fresh();local.batchId=crypto.randomUUID();active=null;wishes=[...M.defaults];receipts=[];role=0;say('Walkthrough reset.');});
 if(q.has('contract')){showTab('network');say('Connect to Base Sepolia to load the shared contract and proposal.');}
-Packing.init();Exchange.init();Desk.init();
+Packing.init();ClaimHistory.init();Exchange.init();Desk.init();
 sync().then(async()=>{save();render();if(!q.has('contract'))await task(()=>network('evm'));});
 setInterval(()=>{if(mode==='base'&&baseAttached&&!busy){task(async()=>{say('Testnet state refreshed.');});}else if(active&&!busy){render();}},20000);

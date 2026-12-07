@@ -68,12 +68,11 @@ const Shelf = (() => {
       if(params.get('card')!==id){params.set('card',id);history.pushState(null,'',(path||'#catalog')+'?'+params.toString());}
     }
     const {m,c}=ref, collector=role>=0&&role<6;
-    const issuedClaim=cards.find(x=>x.owner!==role && x.status===1 && referenceFor(x.id)?.c.id===id)||cards.find(x=>referenceFor(x.id)?.c.id===id);
-    const issued=issuedClaim?{claim:issuedClaim.id}:null;
+    const issued=cards.some(item=>referenceFor(item.id)?.c.id===id);
     const bucket=collector?binder():{own:[],want:[]};
     $('albumContent').innerHTML='<div class="detail"><figure class="front album-front">'+front(m,c,true)+'</figure><div class="detailtext"><p class="eyebrow">'+esc(m.group.name)+' / '+esc(m.name)+'</p><h2 id="albumName">'+esc(c.album)+'</h2><p>'+esc(c.variant)+'</p>'+Batch.pills(c)+Batch.releaseFields(c)+'<a href="'+esc(c.source)+'" target="_blank" rel="noreferrer">'+(c.source.includes('/photocards/')?'Exact edition source ↗':'Member source index ↗')+'</a><p><a href="'+Gallery.albumURL(m,c)+'">Browse this release on BiasLoop →</a></p>'+
       Batch.detailActions(c)+(issued?Batch.timeline():'')+(collector?'<div class="actions"><button data-list="own" aria-pressed="'+bucket.own.includes(id)+'">'+(bucket.own.includes(id)?'Remove from owned list':'Save to owned list')+'</button><button data-list="want" aria-pressed="'+bucket.want.includes(id)+'">'+(bucket.want.includes(id)?'Remove from wanted list':'Save to wanted list')+'</button></div><p class="minor">Saved to '+esc(roles[role])+'’s binder on this device.</p>':'')+
-      (issued?'<button class="primary" data-open-issued="'+issued.claim+'">Review exchange claim #'+String(issued.claim).padStart(3,'0')+'</button>':'<p class="minor">Catalog reference. No issued claim in this exchange batch.</p>')+'</div></div>';
+      (issued?'':'<p class="minor">Catalog reference. No issued claim in this exchange batch.</p>')+'</div></div>';
     if(!$('albumDialog').open) $('albumDialog').showModal();
   }
   function toggleList(kind) {
@@ -108,9 +107,9 @@ const Shelf = (() => {
     $('memberSearch').oninput=drawDirectory;
     $('groupPills').onclick=e=>{const b=e.target.closest('[data-group]');if(b){chosenGroup=b.dataset.group;$('memberSearch').value='';drawDirectory();}};
     document.querySelector('main').addEventListener('click',e=>{
-      const ref=e.target.closest('[data-ref]'), claim=e.target.closest('[data-ex-claim]'), issued=e.target.closest('[data-open-issued]'), list=e.target.closest('[data-list]');
+      const ref=e.target.closest('[data-ref]'), claim=e.target.closest('[data-ex-claim]'), list=e.target.closest('[data-list]');
       if(ref)openRef(ref.dataset.ref);else if(claim)openCard(+claim.dataset.exClaim);
-      else if(issued){$('albumDialog').close();openCard(+issued.dataset.openIssued);}else if(list)toggleList(list.dataset.list);
+      else if(list)toggleList(list.dataset.list);
     });
     $('albumDialog').addEventListener('close',()=>{
       const [path,query]=location.hash.split('?'),params=new URLSearchParams(query||'');
