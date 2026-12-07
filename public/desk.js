@@ -1,6 +1,6 @@
 'use strict';
 const Desk=(()=>{
-  let matchSize=3, dismissal, pending;
+  let dismissal, pending;
   const tag=id=>'#'+String(id).padStart(3,'0');
   function items(){try{return Batch.closed()?[]:M.current(cards,active);}catch{return [];}}
   function pair(list,index){
@@ -18,6 +18,7 @@ const Desk=(()=>{
   function diff(a,b,ids){return ids.map(id=>{const x=a.find(c=>c.id===id),y=b.find(c=>c.id===id);return x&&y?tag(id)+' '+roles[x.owner]+' → '+roles[y.owner]+(x.rev!==y.rev?' (r'+x.rev+' → r'+y.rev+')':''):'';}).filter(Boolean).join(' · ');}
   function notify(r){
     $('resultText').innerHTML='<small>'+h(r.scope||({evm:'Browser EVM',base:'Base Sepolia',local:'Walkthrough'}[mode]))+'</small><ol class="receipt-list">'+Batch.receiptHTML(r)+'</ol>';
+    if(r.value)$('resultText').insertAdjacentHTML('beforeend','<a href="#my-box">Go to MY BOX to lock for shipping →</a>');
     $('liveResult').hidden=false;clearTimeout(dismissal);dismissal=setTimeout(()=>$('liveResult').hidden=true,12000);
   }
   function render(){
@@ -36,20 +37,15 @@ const Desk=(()=>{
     $('boxCutoff').innerHTML=Batch.cutoff()?'Warehouse batch · '+(Batch.closed()?'swap window closed':'time to swap cutoff <b data-timer="'+Batch.cutoff()+'"></b>'):'';
     const b=role>=0&&role<6?Shelf.binder():{want:[],own:[]};
     $('mySaved').innerHTML=['want','own'].map(k=>'<details><summary>'+ (k==='want'?'Wanted':'Marked owned')+' · '+b[k].length+'</summary><div class="saved-list">'+b[k].map(id=>{const r=Shelf.byId(id);return r?'<button data-box-ref="'+h(id)+'">'+Shelf.front(r.m,r.c)+h(r.m.name)+' · '+h(r.c.album)+'</button>':'';}).join('')+'</div></details>').join('');
-    chart();Batch.tick();
+    Exchange.draw();Batch.tick();
   }
-  function chart(){
-    const sample=M.fresh(),res=M.matches(sample.cards,M.defaults,matchSize),used=new Set(res.rings.flat());
-    $('compareControls').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.size)===matchSize)));
-    $('compareChart').innerHTML='<strong>'+res.count+'/6 collectors matched</strong><div class="match-dots">'+sample.cards.map(c=>'<span class="'+(used.has(c.id)?'matched':'')+'">'+h(roles[c.owner])+'</span>').join('')+'</div><p>'+res.rings.map(r=>r.map(n=>roles[n-1]).concat(roles[r[0]-1]).reverse().join(' → ')).join(' &nbsp; / &nbsp; ')+' · Fran wants an unissued edition.</p>';
-  }
-  function terms(){return mode==='evm'?'Your EIP-712 signature is free. A demo relayer pays the browser-chain gas. Cost to you: $0.00.':mode==='base'?'Your connected wallet submits the approval and shows the test ETH network fee.':'This walkthrough records a simulated approval on this device.';}
+  function terms(){return mode==='evm'?'No coins or wallet setup needed. Signing costs $0.00. The demo relayer pays the network fee.':mode==='base'?'Your connected wallet submits the approval and shows the test ETH network fee.':'This walkthrough records a simulated approval on this device.';}
   function confirm(cmd,id){
     const list=items(),i=list.findIndex(c=>c.owner===role),c=cards.find(x=>x.id===id);
     if(cmd==='consent'&&(i<0||votes.includes(role))||cmd==='claim'&&(!c||c.owner!==role||c.status!==1))return;
     pending={cmd,id,role,mode,chain,rev:c?.rev,key:active&&M.key(active)};
     $('decisionTitle').textContent=cmd==='consent'?'Confirm your exchange':'Review shipping lock';
-    $('decisionBody').innerHTML=cmd==='consent'?pair(list,i)+'<p>'+terms()+'</p><details><summary>Signature and execution details</summary><p>Approval binds the exact claims, revisions, contract, chain and deadline. Public account abstraction and paymaster sponsorship are planned.</p></details><div class="actions"><button data-dismiss>Cancel</button><button class="primary" data-commit>Confirm as '+h(roles[role])+'</button></div>':'<p>Claim '+tag(id)+' will be permanently locked against further transfers. Only the warehouse can mark it dispatched. This demo uses a fictional delivery destination.</p><div class="actions"><button data-dismiss>Keep swappable</button><button data-shipping-next class="primary">Continue to delivery details</button></div>';
+    $('decisionBody').innerHTML=cmd==='consent'?pair(list,i)+'<p>'+terms()+'</p><p>The proposed service fee is $1.50 per person on successful settlement. This demo charges $0. If a holder withdraws or the offer expires within 24 hours, no cards move.</p><details><summary>Signature and execution details</summary><p>In Browser EVM, EIP-712 approval binds the exact claims, revisions, contract, chain and deadline. Public account abstraction and paymaster sponsorship are planned.</p></details><div class="actions"><button data-dismiss>Cancel</button><button class="primary" data-commit>Confirm as '+h(roles[role])+'</button></div>':'<p>Claim '+tag(id)+' will be permanently locked against further transfers. Only the warehouse can mark it dispatched. This demo uses a fictional delivery destination.</p><div class="actions"><button data-dismiss>Keep swappable</button><button data-shipping-next class="primary">Continue to delivery details</button></div>';
     $('decisionDialog').showModal();
   }
   async function shippingDraft(p,destination){
@@ -72,29 +68,6 @@ const Desk=(()=>{
     const draft=await shippingDraft(p,destination);
     try{await action('claim',p.id);}catch(e){await draft.rollback();throw e;}finally{draft.close();}
   }
-  async function probe(kind){
-    const result=$('probeResult');result.textContent='Opening an isolated Browser EVM and collecting three signed approvals…';
-    const lab=await BiasChain.prepare('evm');
-    try{
-      const start=await lab.snapshot(),p=M.proposal(start,[1,2,3],M.now(),lab.cutoff());
-      for(const person of [0,1,2])await lab.send('consent',person,p);
-      await lab.send(kind==='withdraw'?'withdraw':'claim',2,3);
-      const pre=await lab.snapshot();
-      async function rejected(cmd,arg){
-        let reason='',hash='';
-        if(cmd==='settle'){try{await lab.checkSettlement(arg);}catch(e){reason=e.reason||e.shortMessage||e.message;}}
-        try{await lab.send(cmd,cmd==='claim'?2:0,arg,true);}catch(e){if(e.receipt?.status===0)hash=e.receipt.hash;else throw e;}
-        if(!hash)throw Error('Expected rejection was not observed.');
-        const after=await lab.snapshot();
-        if(JSON.stringify(pre)!==JSON.stringify(after))throw Error('Inventory changed during the rejected call.');
-        const r={scope:'Isolated browser EVM',network:'evm',label:cmd==='settle'?'Rejected settlement':'Rejected repeat shipping lock',method:cmd,reason:reason||'Claim already locked',diff:diff(pre,after,p.ids),hash,status:'Reverted',who:[]};
-        notify(r);return Batch.receiptHTML(r);
-      }
-      const rows=[await rejected('settle',p)];
-      if(kind==='lock')rows.push(await rejected('claim',3));
-      result.innerHTML='<h4>Contract rejected the request</h4><p>All three owners retained their cards. Your active batch is separate.</p><ol class="receipt-list">'+rows.join('')+'</ol>';
-    }catch(e){result.textContent='Test could not complete: '+(e.shortMessage||e.message);throw e;}finally{await lab.raw.disconnect?.();}
-  }
   function money(){
     const cost=$('swapcost').valueAsNumber,value=$('bookvalue').valueAsNumber,price=+$('singlePrice').value;
     $('singleOut').textContent=price.toLocaleString();$('bookslider').value=String(value||0);
@@ -113,15 +86,14 @@ const Desk=(()=>{
     document.addEventListener('click',e=>{
       const b=e.target.closest('button');if(!b)return;
       if(b.hasAttribute('data-dismiss'))$('decisionDialog').close();
-      if(b.hasAttribute('data-show-guards')){goTo('exchange');setTimeout(()=>$('guardrails').scrollIntoView({block:'center'}),50);}
-      if(b.dataset.size){matchSize=+b.dataset.size;chart();}
+      if(b.hasAttribute('data-show-guards')){goTo('exchange');$('guardrails').open=true;setTimeout(()=>$('guardrails').scrollIntoView({block:'center'}),50);}
       if(b.dataset.boxRef)Shelf.openRef(b.dataset.boxRef);
       if(b.hasAttribute('data-active-tour')){
         goTo('exchange');
         if(!busy && !(mode==='evm'&&cards.length===6&&!Batch.closed()))task(()=>network('evm'));
       }
       if(b.dataset.role&&!busy&&canBe(+b.dataset.role)){$('stockRole').value=b.dataset.role;$('stockRole').dispatchEvent(new Event('change'));}
-      if(b.dataset.probe&&!busy)task(()=>probe(b.dataset.probe));
+      if(b.dataset.probe&&!busy)task(()=>Exchange.probe(b.dataset.probe));
       if(b.hasAttribute('data-shipping-next')&&pending){
         $('decisionTitle').textContent='Choose a demo delivery address';
         $('decisionBody').innerHTML='<label>Fictional fulfillment destination<select id="mockDestination"><option>Demo Collector · 101 Sample Lane · Demo City</option><option>Demo Pickup · 202 Studio Road · Demo City</option></select></label><p>The sample address is encrypted on this device. Only the claim ID goes on-chain. A production warehouse would need its own authenticated delivery service.</p><div class="actions"><button data-dismiss>Cancel</button><button class="primary" data-commit>Lock for shipping</button></div>';

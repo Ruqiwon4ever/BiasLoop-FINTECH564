@@ -27,7 +27,7 @@
     async function attach(address){
       const code=await provider.getCode(address);
       const oldRuntime=ethers.sha256(code)==='0xc27b210158d54bb4890baa7714939b99ec63ec09f10b9c3d4730817010aaa7e7';
-      const priorBatch=ethers.sha256(code)==='0xa93321dc8c0fa4100552ae1965c78448ed0a8ea7192aaf4fb66984cef56ab371';
+      const priorBatch=['0x717f951cb241ae0a4af0815758b8aa87f1ef9bcdc8b6a6887d2426f377348a2f','0xa93321dc8c0fa4100552ae1965c78448ed0a8ea7192aaf4fb66984cef56ab371'].includes(ethers.sha256(code));
       if(!oldRuntime && !priorBatch && code.toLowerCase()!==artifact.runtime.toLowerCase())throw Error('No matching BiasLoop contract at this address.');
       const next=new ethers.Contract(address,artifact.abi,actor);
       const [admin,opened]=await Promise.all([next.issuer(),next.opened()]);
@@ -97,7 +97,7 @@
       await contract.settle.staticCall(proposal.ids,proposal.versions,proposal.deadline);
     }
     return {deploy,attach,open,snapshot,approveList,send,checkSettlement,who,raw,mode,startup,
-      loaded:()=>loadedAddress,cutoff:()=>cutoff,legacy:()=>legacy,size:()=>origin.length,
+      ownerAddress:i=>origin[i]||null,loaded:()=>loadedAddress,cutoff:()=>cutoff,legacy:()=>legacy,size:()=>origin.length,
       holder:()=>index(who),isIssuer:()=>issuer?.toLowerCase()===who.toLowerCase(),
       address:async()=>contract?contract.getAddress():'',initialized:()=>origin.length>0};
   }

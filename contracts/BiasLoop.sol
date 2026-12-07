@@ -19,6 +19,7 @@ contract BiasLoop is ERC721 {
     mapping(uint256 => Status) public status;
     mapping(uint256 => uint64) public revision;
     mapping(bytes32 => mapping(address => bool)) public approvedLoop;
+    mapping(uint256 => uint64) private lastWithdrawal;
     bool private settling;
 
     event Consented(bytes32 indexed proposal, address indexed holder);
@@ -75,10 +76,14 @@ contract BiasLoop is ERC721 {
         uint256 n = items.length;
         require((n == 2 || n == 3) && versions.length == n, "loop length");
         require(opened && block.timestamp < swapCutoff && deadline <= swapCutoff, "swap window closed");
-        require(block.timestamp < deadline && deadline <= block.timestamp + 1 days, "deadline");
+        require(block.timestamp < deadline, "PROPOSAL_EXPIRED");
+        require(deadline <= block.timestamp + 1 days, "deadline");
         holders = new address[](n);
         for (uint256 i; i < n; ++i) {
-            require(status[items[i]] == Status.Stored && revision[items[i]] == versions[i], "item changed");
+            require(status[items[i]] != Status.Absent, "unknown item");
+            require(status[items[i]] == Status.Stored, "CLAIM_LOCKED_FOR_SHIPPING");
+            require(lastWithdrawal[items[i]] <= versions[i], "PROPOSAL_WITHDRAWN");
+            require(revision[items[i]] == versions[i], "STALE_REVISION");
             holders[i] = ownerOf(items[i]);
             for (uint256 j; j < i; ++j) require(holders[i] != holders[j], "duplicate participant");
         }
@@ -114,6 +119,7 @@ contract BiasLoop is ERC721 {
     function withdraw(uint256 item) external {
         require(status[item] == Status.Stored && ownerOf(item) == msg.sender, "holder only");
         ++revision[item]; // Invalidate every outstanding consent for this item.
+        lastWithdrawal[item] = revision[item];
         emit Withdrawn(item, msg.sender);
     }
 
@@ -127,7 +133,7 @@ contract BiasLoop is ERC721 {
         address[] memory holders = _owners(items, versions, deadline);
         bytes32 key = proposalKey(items, versions, deadline);
         uint256 n = items.length;
-        for (uint256 i; i < n; ++i) require(approvedLoop[key][holders[i]], "missing consent");
+        for (uint256 i; i < n; ++i) require(approvedLoop[key][holders[i]], "UNAUTHORIZED_NO_OWNER_SIGNATURE");
         settling = true;
         for (uint256 i; i < n; ++i) {
             ++revision[items[i]];
@@ -152,7 +158,7 @@ contract BiasLoop is ERC721 {
 
     // Even an approved ERC-721 operator cannot bypass the consent or claim rules.
     function _update(address to, uint256 item, address auth) internal override returns (address) {
-        require(_ownerOf(item) == address(0) || settling, "use a consented swap");
+        require(_ownerOf(item) == address(0) || settling, "UNAUTHORIZED_NO_OWNER_SIGNATURE");
         return super._update(to, item, auth);
     }
 }

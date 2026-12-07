@@ -9,14 +9,14 @@ const PublicProof=(()=>{
     return (await fetch('contract.json')).json();
   }
   async function verify(input,provider=null){
-    verified=null;$('copyProof').disabled=true;$('proofChip').textContent='Base Sepolia · public evidence';$('proofChip').href='#network';$('proofChip').removeAttribute('target');$('proofRecords').textContent='Checking public evidence…';
+    verified=null;$('publicTxLinks').replaceChildren();$('copyProof').disabled=true;$('proofChip').textContent='Base Sepolia · 84532';$('proofChip').href='#network';$('proofChip').removeAttribute('target');$('proofRecords').textContent='Checking public evidence…';
     const artifact=await assets(),[addr,yes,no]=input;
     if(!ethers.isAddress(addr)||![yes,no].every(x=>/^0x[0-9a-f]{64}$/i.test(x))||yes.toLowerCase()===no.toLowerCase())throw Error('Enter the contract address and two distinct transaction hashes.');
     const rpc=provider||new ethers.JsonRpcProvider('https://sepolia.base.org',84532,{staticNetwork:true});
     try{
       if(BigInt(await rpc.send('eth_chainId',[]))!==84532n)throw Error('Expected Base Sepolia.');
       const code=await rpc.getCode(addr),digest=ethers.sha256(code);
-      if(code.toLowerCase()!==artifact.runtime.toLowerCase()&&!['0xa93321dc8c0fa4100552ae1965c78448ed0a8ea7192aaf4fb66984cef56ab371','0xc27b210158d54bb4890baa7714939b99ec63ec09f10b9c3d4730817010aaa7e7'].includes(digest))throw Error('Unrecognized BiasLoop bytecode.');
+      if(code.toLowerCase()!==artifact.runtime.toLowerCase()&&!['0x717f951cb241ae0a4af0815758b8aa87f1ef9bcdc8b6a6887d2426f377348a2f','0xa93321dc8c0fa4100552ae1965c78448ed0a8ea7192aaf4fb66984cef56ab371','0xc27b210158d54bb4890baa7714939b99ec63ec09f10b9c3d4730817010aaa7e7'].includes(digest))throw Error('Unrecognized BiasLoop bytecode.');
       const [a,b,tx]=await Promise.all([rpc.getTransactionReceipt(yes),rpc.getTransactionReceipt(no),rpc.getTransaction(no)]);
       const to=r=>r?.to?.toLowerCase()===addr.toLowerCase(),iface=new ethers.Interface(artifact.abi);
       if(!to(a)||!to(b)||a.status!==1||b.status!==0)throw Error('Unexpected receipt status or destination.');
@@ -26,7 +26,7 @@ const PublicProof=(()=>{
       const rows=[['Contract','address/'+addr],['Settled · three claims','tx/'+yes],['Reverted · zero transfers','tx/'+no]];
       $('proofRecords').innerHTML='<p>Verified on chain 84532.</p>'+rows.map(([t,u])=>'<p><strong>'+t+'</strong><br><a rel="noreferrer" target="_blank" href="'+explorer+u+'">'+u.split('/')[1]+' ↗</a></p>').join('');
       $('proofChip').textContent='Base Sepolia · '+addr.slice(0,6)+'…'+addr.slice(-4)+' ↗';$('proofChip').href=explorer+'address/'+addr;$('proofChip').target='_blank';$('proofChip').rel='noreferrer';
-      verified=input;$('copyProof').disabled=false;localStorage.setItem('biasloop.public.evidence',JSON.stringify(input));
+      $('publicTxLinks').innerHTML=rows.slice(1).map(([t,u])=>'<a target="_blank" rel="noreferrer" href="'+explorer+u+'">'+t+' ↗</a>').join(' ');verified=input;$('copyProof').disabled=false;localStorage.setItem('biasloop.public.evidence',JSON.stringify(input));
     }finally{if(!provider)rpc.destroy();}
   }
   async function publish(){
@@ -49,7 +49,8 @@ const PublicProof=(()=>{
     msg('1 of 4 · Confirm deployment in your wallet.');
     const deployed=await stage('deployment',1,async()=>{const c=await new ethers.ContractFactory(artifact.abi,artifact.bytecode,signer).deploy({chainId:84532});return c.deploymentTransaction();});
     const addr=deployed.contractAddress,c=new ethers.Contract(addr,artifact.abi,signer);
-    if((await rpc.getCode(addr)).toLowerCase()!==artifact.runtime.toLowerCase())throw Error('Deployed bytecode mismatch.');
+    const deployedCode=await rpc.getCode(addr);
+    if(deployedCode.toLowerCase()!==artifact.runtime.toLowerCase() && ethers.sha256(deployedCode)!=='0x717f951cb241ae0a4af0815758b8aa87f1ef9bcdc8b6a6887d2426f377348a2f')throw Error('Deployed bytecode mismatch.');
     if(!state.fans){
       const fans=Array.from({length:3},()=>ethers.Wallet.createRandom()),block=await rpc.getBlock('latest');
       state.deadline=block.timestamp+86000;state.fans=fans.map(f=>f.address);

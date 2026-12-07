@@ -8,8 +8,7 @@ const Collection = (() => {
   function wanted(owner=role) {
     return mode==='local' && local.wantRefs?.[owner] ? Shelf.byId(local.wantRefs[owner]) : Shelf.referenceFor(wishes[owner]+1);
   }
-  function matches() {
-    if(Batch.closed())return {rings:[],count:0};
+  function matchingInputs() {
     const offers={}, desires=[...wishes];
     for(let i=0;i<M.aliases.length;i++){
       offers[i]=holding(i)?.id;
@@ -17,7 +16,12 @@ const Collection = (() => {
         desires[i]=cards.filter(c=>Shelf.referenceFor(c.id)?.c.id===local.wantRefs[i]).map(c=>c.id-1);
       }
     }
-    return M.matches(cards,desires,Number($('rule').value),offers);
+    return {desires,offers};
+  }
+  function matches(size=Number($('rule').value)) {
+    if(Batch.closed())return {rings:[],count:0};
+    const {desires,offers}=matchingInputs();
+    return M.matches(cards,desires,size,offers);
   }
   function pairCard(ref,label,action,extra=''){
     const attrs=action || '';
@@ -35,7 +39,7 @@ const Collection = (() => {
     $('stock').innerHTML=list.map(item=>{
       const ref=Shelf.referenceFor(item.id);if(!ref)return '';
       const {m,c}=ref, act=item.status===1?button('Review shipping lock','claim',item.id,false,'primary'):staff?button('Mark dispatched','dispatch',item.id,false,'primary'):'';
-      return '<article class="cardbox my-claim"><button class="claim-preview" aria-label="View '+h(m.name)+' card" data-open-card="'+item.id+'">'+Shelf.front(m,c,true)+'</button><div class="claim-copy"><p class="eyebrow">'+h(m.group.name)+' · '+h(m.name)+'</p><h3>'+h(c.album)+'</h3><p>'+h(c.variant)+'</p><div class="claim-status"><span class="tag">'+M.states[item.status]+'</span><small>Claim #'+String(item.id).padStart(3,'0')+'</small></div>'+(!staff&&item.status===1&&!Batch.closed()?'<button data-box-offer="'+item.id+'">Offer this claim</button>':'')+act+'<p class="dispatch-note">One redemption locks this claim against future transfers. The warehouse verifies the physical item and handles delivery or damage evidence off-chain.</p></div></article>';
+      return '<article class="cardbox my-claim"><button class="claim-preview" aria-label="View '+h(m.name)+' card" data-open-card="'+item.id+'">'+Shelf.front(m,c,true)+'</button><div class="claim-copy"><p class="eyebrow">'+h(m.group.name)+' · '+h(m.name)+'</p><h3>'+h(c.album)+'</h3><p>'+h(c.variant)+'</p><div class="claim-status"><span class="tag">'+(item.status===2?'Locked for shipping':M.states[item.status])+'</span><small>Claim #'+String(item.id).padStart(3,'0')+'</small></div>'+(staff?'<p><strong>Ship to '+h(roles[item.owner])+'</strong> · Final claim holder</p>':'')+(!staff&&item.status===1&&!Batch.closed()?'<button data-box-offer="'+item.id+'">Offer this claim</button>':'')+act+'<p class="dispatch-note">One redemption locks this claim against future transfers. The warehouse verifies the physical item and handles delivery or damage evidence off-chain.</p></div></article>';
     }).join('')||'<p class="empty">'+(staff?'No claims are waiting for dispatch.':role<0?'Connect a registered holder wallet to see its claims.':'You have no issued claims in this batch.')+'</p>';
   }
   let side='',scope='';
@@ -107,5 +111,5 @@ const Collection = (() => {
       if(b?.id==='pickNext'||b?.id==='pickPrev'){$('pickPage').value=Number($('pickPage').value)+(b.id==='pickNext'?1:-1);drawPicker();$('pickDialog').scrollTop=0;}
     };
   }
-  return {holding,wanted,matches,pairCard,renderPair,renderStock,init};
+  return {holding,wanted,matches,matchingInputs,pairCard,renderPair,renderStock,init};
 })();

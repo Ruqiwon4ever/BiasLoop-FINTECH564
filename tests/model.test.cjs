@@ -54,3 +54,19 @@ test('local offers end at the same persisted batch cutoff and redemption stays o
   assert.throws(()=>m.change(s,'consent',0,offer,end),/window closed/);
   assert.equal(m.change(s,'claim',0,1,end+100).cards[0].status,2);
 });
+
+
+test('editing a wishlist changes the eligible loops and realized preference count',()=>{
+  const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+  const model=require('../public/model.js'),inventory=model.fresh().cards, wishes=[...model.defaults];
+  const context=vm.createContext({Collection:{matchingInputs:()=>({desires:wishes})}});
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'../public/exchange.js'),'utf8'),context);
+  const outcome=vm.runInContext('Exchange.outcome',context);
+  const after=inventory.map(c=>c.id<=3?{...c,owner:(c.owner+2)%3}:c);
+  assert.equal(outcome(inventory,after,[1,2,3]).before,0);
+  assert.equal(outcome(inventory,after,[1,2,3]).after,3);
+  wishes[2]=-1;
+  assert.equal(model.matches(inventory,wishes,3).count,2);
+  assert.equal(outcome(inventory,after,[1,2,3]).after,2);
+  wishes.fill(-1);assert.equal(model.matches(inventory,wishes,3).count,0);
+});

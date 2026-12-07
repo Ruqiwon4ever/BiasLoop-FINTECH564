@@ -97,3 +97,22 @@ test('three typed approvals settle through the relayer and the rejected transact
     await assert.rejects(c.settleSigned.staticCall(...args,signatures));
   }finally{await rpc.disconnect();}
 });
+
+
+test('all five protection checks observe mined rejections and preserve the tested inventory',async()=>{
+  const fs=require('node:fs'), path=require('node:path'), vm=require('node:vm');
+  const M=require('../public/model.js'),nodes=new Map(),seen=[];
+  const node=id=>{if(!nodes.has(id))nodes.set(id,{});return nodes.get(id);};
+  const context=vm.createContext({ethers,Ganache:ganache,fetch:async()=>({ok:true,json:async()=>artifact}),M,$:node,
+    h:String,Batch:{receiptHTML:r=>r.reason},
+    Desk:{diff:(before,after,ids)=>{assert.deepEqual(before,after);return ids.join(',');},notify:r=>seen.push(r)}
+  });
+  for(const file of ['chain.js','exchange.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../public',file),'utf8'),context);
+  const checks={withdraw:'PROPOSAL_WITHDRAWN',lock:'CLAIM_LOCKED_FOR_SHIPPING',conflict:'STALE_REVISION',organizer:'UNAUTHORIZED_NO_OWNER_SIGNATURE',expiry:'PROPOSAL_EXPIRED'};
+  for(const [name,reason] of Object.entries(checks)){
+    await vm.runInContext('Exchange.probe('+JSON.stringify(name)+')',context);
+    const receipt=seen.at(-1);assert.equal(receipt.reason,reason);assert.equal(receipt.status,'Reverted');
+    assert.match(receipt.hash,/^0x[a-f0-9]{64}$/i);
+    assert.ok(node('probeResult').innerHTML.includes('0 of 3 owners changed'));
+  }
+});

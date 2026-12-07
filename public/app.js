@@ -44,8 +44,8 @@ function render(){
       const items=active.ids.map(id=>cards.find(c=>c.id===id));
       proposalHTML=Batch.loopSummary(items)+items.map((c,i)=>Shelf.swapLine(c,items[(i+1)%items.length],votes.includes(c.owner))).join('');
       const mine=items.find(c=>c.owner===role);
-      proposalHTML+='<p class="minor">Expires '+new Date(active.deadline*1000).toLocaleTimeString()+'. '+votes.length+' / '+items.length+' approved.</p><div class="actions">'
-        +button('Approve as '+(roles[role]||'observer'),'consent','',!mine||votes.includes(role),'primary')
+      proposalHTML+='<p class="minor">Expires <b data-timer="'+active.deadline+'"></b>. '+votes.length+' / '+items.length+' approved.</p><div class="actions">'
+        +button('Confirm swap as '+(roles[role]||'observer'),'consent','',!mine||votes.includes(role),'primary')
         +button('Withdraw approval','withdraw',mine?.id||0,!mine||!votes.includes(role))
         +button('Check settlement eligibility','check')+button('Settle loop','settle','',votes.length!==items.length,'primary')
         +(mode==='base'?button('Copy proposal link','share'):'')+'</div>';
@@ -73,6 +73,7 @@ async function action(cmd,arg){
   const who=Array.isArray(arg?.ids)?arg.ids.map(id=>cards.find(c=>c.id===id)?.owner):[role,cards.find(c=>c.id===arg)?.owner];
   const label={consent:'Approval recorded',withdraw:'Approval withdrawn · earlier proposal invalidated',settle:'Loop settled atomically',claim:'Claim locked for shipping',dispatch:'Warehouse dispatch recorded'}[cmd];
   const before=cards.map(c=>({...c})), operation=cmd==='consent'&&mode==='evm'?'consentBySig':cmd;
+  if(cmd==='consent')Exchange.checkCooldown(role);
   let hash='';
   try{
     if(mode==='local')local=M.change(local,cmd,role,arg);
@@ -84,7 +85,10 @@ async function action(cmd,arg){
   }
   const after=mode==='local'?local.cards:await chain.snapshot();
   receipts.push({method:operation,diff:Desk.diff(before,after,Array.isArray(arg?.ids)?arg.ids:[arg]),label:label+' · '+(roles[role]||'relay'),hash,who,status:mode==='local'?'Simulated':cmd==='settle'?'Settled':'Confirmed'});
-  Desk.notify(receipts.at(-1));if(cmd==='settle')active=null;
+  const receipt=receipts.at(-1);
+  if(cmd==='settle'){receipt.value=Exchange.outcome(before,after,arg.ids);active=null;}
+  if(cmd==='withdraw')Exchange.withdrawn(role);
+  Desk.notify(receipt);
   say(label+'.');
 }
 async function bind(address){
@@ -101,7 +105,8 @@ async function network(next,editions=null){
   const prepared=next==='local'?null:await BiasChain.prepare(next,editions);
   const old=chain;
   if(old?.raw?.removeListener && old.handle){for(const event of ['accountsChanged','chainChanged'])old.raw.removeListener(event,old.handle);}
-  chain=prepared;mode=next;receipts=[];active=null;wishes=[...M.defaults];baseAttached=false;$('contract').textContent='';
+  if(old?.mode==='evm')await old.raw.disconnect?.();
+  Exchange.clearSession();chain=prepared;mode=next;receipts=[];active=null;wishes=[...M.defaults];baseAttached=false;$('contract').textContent='';
   role=mode==='base'?-1:0;
   if(mode==='base'){
     chain.handle=()=>location.reload();
@@ -136,7 +141,7 @@ $('stock').onclick=e=>{const b=e.target.closest('[data-open-card]'),offer=e.targ
     if(!ring){active=null;votes=[];}else if(!active||active.ids.join()!==ring.join()){active=Batch.propose(ring);votes=[];}
     goTo('exchange');save();task(async()=>{await sync();});}};
 for(const id of ['role','stockRole','galleryRole','browseRole']) $(id).onchange=e=>{if(busy){render();return;}role=Number(e.target.value);render();};
-$('rule').onchange=()=>render();
+$('rule').onchange=()=>Exchange.run(false);
 $('wish').onchange=e=>{if(role<0||role>5)return;wishes[role]=Number(e.target.value);render();save();say('Preference saved. Existing signed offers retain their exact terms until withdrawn or expired.');};
 document.querySelector('main').addEventListener('click',e=>{
   const b=e.target.closest('[data-do]');if(!b)return;
@@ -162,6 +167,6 @@ $('deploy').onclick=()=>task(async()=>{const addr=await chain.deploy();await bin
 $('issue').onclick=()=>task(async()=>{const tx=await chain.open($('holders').value.trim().split(/[\s,]+/));await bind(await chain.address());receipts.push({label:'Six demo claims issued',hash:tx,who:[0,1,2,3,4,5,6],status:'Confirmed'});say('Batch opened.');});
 $('reset').onclick=()=>task(async()=>{if(mode!=='local'){say('Switch to Local walkthrough to reset its sample data.');return;}local=M.fresh();active=null;wishes=[...M.defaults];receipts=[];role=0;say('Walkthrough reset.');});
 if(q.has('contract')){showTab('network');say('Connect to Base Sepolia to load the shared contract and proposal.');}
-Desk.init();
+Exchange.init();Desk.init();
 save();sync().then(async()=>{render();if(!q.has('contract'))await task(()=>network('evm'));});
 setInterval(()=>{if(mode==='base'&&baseAttached&&!busy){task(async()=>{say('Testnet state refreshed.');});}else if(active&&!busy){render();}},20000);
