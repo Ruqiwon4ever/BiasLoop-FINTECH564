@@ -6,11 +6,11 @@ A classroom prototype for exchanging the right to receive one identified photoca
 
 **Repository:** https://github.com/Ruqiwon4ever/BiasLoop-FINTECH564
 
-The production build passed six model tests and one Solidity/EVM integration test. The browser EVM was also used from the public website to obtain three approvals, atomically settle claims #001–#003, claim #001 as its new holder, and mark it dispatched as the warehouse. Public Base Sepolia mode is available for a funded test wallet; the classroom verification used the isolated browser chain.
+The production build passed eight model and archive checks and one Solidity/EVM integration test. The browser EVM was also used from the public website to obtain three approvals, atomically settle claims #001–#003, claim #001 as its new holder, and mark it dispatched as the warehouse. Public Base Sepolia mode is available for a funded test wallet; the classroom verification used the isolated browser chain.
 
 ## Try the exchange
 
-1. In **Card catalog**, choose a group or search for **S07**. Open NaKyoung’s member page, choose an album item, and open its full preview. The issued item offers **Review exchange claim**; the other references can be saved to the current collector’s owned or wanted list. For a direct route, expand **Exchange inventory** in the directory. Choose **Want this card · Find a swap** on the claim, then compare **Pairs only** (2 of 6) and **Pairs + triples** (5 of 6).
+1. In **Card catalog**, choose a group or search for **S07**. Open NaKyoung’s member page, choose an album item, and open its full preview. The issued item offers **Review exchange claim**; the other references can be saved to the current collector’s owned or wanted list. For a direct route, open **Exchange** and click **Choose wanted card** to select an edition. With the default wishes, compare **Pairs only** (2 of 6) and **Pairs + triples** (5 of 6).
 2. Review the three-person loop. Choose Ari, Bo, and Cam in the role selector, approving once as each. Settle the loop. Claim #002 now belongs to Ari, #003 to Bo and #001 to Cam.
 3. Open **Claims & dispatch** as Ari and claim #002. Select **Warehouse** to dispatch it. The original holder can no longer claim it.
 4. To test a failure, reset under **Network & receipts**. Approve a proposal, withdraw as one of its holders, and review the inventory. No card moves. Change a wish to see the matcher recompute.
@@ -54,3 +54,7 @@ The build compiles contracts/BiasLoop.sol with Solidity 0.8.30 and OpenZeppelin 
 - Contract storage records the issuer, original/current holders, item state and revision. The chain, contract address, ordered items, revisions and expiry bind each consent. The contract checks all consents before rotating ownership in one transaction. Revision changes invalidate older consents. Restricted ERC-721 transfers, one-time claim locks and one-time dispatch enforce the physical workflow.
 - A production organizer would also need a private order and shipping system to verify eligibility, inventory and final delivery. A recorded dispatch is an issuer attestation.
 - Local walkthrough confirmations simulate permission. Public testnet confirmations are wallet transactions. Browser EVM runs the same Solidity bytecode using generated local test accounts.
+
+## Browse and select a card
+
+Card catalog opens a filterable image archive with internal member and release pages. Each entry credits its source. Four older entries link to the source member index. Owned and wanted marks belong to the active collector's binder on this device. Use Exchange to choose a particular stored copy and a desired edition. In Local walkthrough, a catalog selection can add a simulated copy to the current collector's inventory. Multiple collectors may have different copies of an edition. Only selected, stored copies can be matched. Claims shows the active collector's inventory, while Warehouse sees locked items awaiting dispatch. Adding an item to a binder or a local simulation never issues a public claim. Browser EVM and Base Sepolia operate exclusively on the six issued contract claims.

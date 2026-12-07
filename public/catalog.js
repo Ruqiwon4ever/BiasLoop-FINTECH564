@@ -43,8 +43,8 @@ function setupGallery(){
     const btn=e.target.closest('[data-want]');if(!btn||busy)return;
     const id=Number(btn.dataset.want),card=cards.find(c=>c.id===id);
     if(!card||role<0||role>=6||card.status!==1||card.owner===role){showDetail(id);return;}
-    wishes[role]=id-1;
-    const best=M.matches(cards,wishes,Number($('rule').value));
+    wishes[role]=id-1;if(mode==='local'){local.wantRefs??={};local.wantRefs[role]=Shelf.referenceFor(id).c.id;}
+    const best=Collection.matches();
     const ring=best.rings.find(ids=>ids.some((n,i)=>cards.find(c=>c.id===n).owner===role&&ids[(i+1)%ids.length]===id));
     const prev=active;
     let reusable=false;
@@ -59,7 +59,7 @@ function setupGallery(){
     say(ring?'Your wanted card is saved. Review the matching loop before approving.':'Wanted card saved. No matching loop for this card under the current rule.');
   };
 }
-function goTo(tab){if(tab!=='catalog'&&location.hash.startsWith('#member/'))Shelf.home();showTab(tab);$('workspace').scrollIntoView({block:'start'});}
+function goTo(tab){const key=tab==='inventory'?'claims':tab;showTab(tab);if(location.hash!=='#'+key)location.hash=key;$('workspace').scrollIntoView({block:'start'});}
 function renderGallery(){
   const search=$('cardSearch').value.trim().toLowerCase();
   const filter=$('cardFilter').value;
@@ -76,17 +76,8 @@ function renderGallery(){
   if($('cardDialog').open)showDetail(Number($('cardDialog').dataset.item));
 }
 function showDetail(id){
-  const a=BiasArt.cards[id-1],c=cards.find(card=>card.id===id);
-  if(!c||!a){$('cardDialog').close();return;}
-  const permitted=role>=0&&role<6&&c.status===1&&c.owner!==role;
-  const reason=c.status!==1?'This claim is closed to swaps.':c.owner===role?'You already hold this card.':role<0||role>=6?'Choose a collector role to set a wanted card.':'';
-  $('detailBody').innerHTML='<div class="detail"><figure class="front" style="--tint:'+a.color+'">'+picture(a)+'</figure><div class="detailtext"><p class="eyebrow">tripleS / '+a.s+'</p><h2 id="detailName">'+a.name+'</h2><p>'+a.korean+' · Stage portrait</p><dl><dt>Claim</dt><dd>#'+String(id).padStart(3,'0')+'</dd><dt>Edition</dt><dd>Demo stage collection</dd><dt>Holder</dt><dd>'+M.aliases[c.owner]+'</dd><dt>Status</dt><dd>'+M.states[c.status]+'</dd></dl><div class="actions"><button class="primary" data-want="'+id+'" '+(permitted?'':'disabled')+'>Want this card · Find a swap</button></div>'+(reason?'<p class="minor">'+reason+'</p>':'')+'<p class="minor">Member reference photo for a fictional card. <a target="_blank" rel="noreferrer" href="'+a.source+'">K-POPIT / Wikimedia Commons</a> · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noreferrer">CC BY 3.0</a>.</p></div></div>';
-  const ref=Shelf.referenceFor(id);
-  if(ref){
-    const info=$('detailBody').querySelector('.detailtext');
-    info.querySelector('h2 + p').textContent=a.korean+' · '+ref.c.album;
-    info.querySelectorAll('dd')[1].textContent=ref.c.variant;
-    info.lastElementChild.innerHTML='Fictional inventory, illustrated with the album item. <a target="_blank" rel="noreferrer" href="'+h(ref.c.source)+'">View the image record ↗</a>';
-  }
+  const item=cards.find(c=>c.id===id),ref=Shelf.referenceFor(id);if(!item||!ref)return;
+  const {m,c}=ref,allowed=role>=0&&role<6&&item.owner!==role&&item.status===1;
+  $('detailBody').innerHTML='<div class="detail"><figure class="front album-front">'+Shelf.front(m,c,true)+'</figure><div class="detailtext"><p class="eyebrow">'+h(m.group.name)+' / '+h(m.name)+'</p><h2 id="detailName">'+h(c.album)+'</h2><p>'+h(c.variant)+'</p><p>Claim #'+String(id).padStart(3,'0')+' · '+M.states[item.status]+'</p>'+(allowed?'<button class="primary" data-want="'+id+'">Want this card · Find a swap</button>':'')+'<p><a target="_blank" rel="noreferrer" href="'+h(c.source)+'">View this edition’s source ↗</a></p></div></div>';
 }
 function openCard(id){$('cardDialog').dataset.item=String(id);showDetail(id);$('cardDialog').showModal();}

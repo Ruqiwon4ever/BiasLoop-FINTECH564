@@ -13,6 +13,7 @@ function button(label,cmd,n='',disabled=false,cls=''){return '<button class="'+c
 function option(label,value,selected){return '<option value="'+value+'" '+(selected?'selected':'')+'>'+h(label)+'</option>';}
 function canBe(i){return mode!=='base'||(i===6?chain.isIssuer():chain.holder()===i);}
 function showTab(name){
+  if($(name).hidden)say('');
   document.querySelectorAll('.tab').forEach(x=>x.hidden=x.id!==name);
   $('cover').hidden=name!=='catalog';
   document.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('sel',b.dataset.tab===name);b.setAttribute('aria-pressed',String(b.dataset.tab===name));});
@@ -28,9 +29,9 @@ async function sync(){
 function render(){
   $('mode').textContent=names[mode];
   const opts=roles.map((x,i)=>canBe(i)?option(x,i,i===role):'').join('');
-  for(const id of ['role','stockRole','galleryRole']){$(id).innerHTML=opts||option('Observer',-1,true);$(id).disabled=mode==='base'&&!opts;}
-  const match=M.matches(cards,wishes,Number($('rule').value));
-  $('coverage').textContent=cards.length?match.count+' of '+cards.length+' holders can receive a preferred card in this batch.':'Load or issue a batch in Network & receipts.';
+  for(const id of ['role','stockRole','galleryRole','browseRole']){$(id).innerHTML=opts||option('Observer',-1,true);$(id).disabled=mode==='base'&&!opts;}
+  const match=Collection.matches();
+  $('coverage').textContent=cards.length?match.count+' of '+new Set(cards.map(c=>c.owner)).size+' holders can receive a preferred card in this batch.':'Load or issue a batch in Network & receipts.';
   $('rings').innerHTML=match.rings.map(ids=>'<div class="ring"><b>'+ids.length+'-person loop</b> · '+ids.map(id=>M.aliases[cards.find(c=>c.id===id).owner]).join(' / ')+'<br>'+button('Review loop','review',ids.join(','))+'</div>').join('')||(cards.length?'No compatible cycle remains for these wishes.':'');
   $('wish').innerHTML=M.members.map((x,i)=>option(x,i,i===wishes[role])).join('');
   $('wish').disabled=role<0||role>5;
@@ -50,12 +51,9 @@ function render(){
     }
   }
   $('proposal').innerHTML=proposalHTML;
-  $('stock').innerHTML=cards.map(c=>'<article class="cardbox"><p class="eyebrow">Claim #'+String(c.id).padStart(3,'0')+'</p><h3>'+M.members[c.id-1]+'</h3><p>Holder · <b>'+M.aliases[c.owner]+'</b></p><span class="tag">'+M.states[c.status]+'</span><div class="actions">'+(c.status===1?button('Claim for shipping','claim',c.id,c.owner!==role,'primary'):c.status===2?button('Mark dispatched','dispatch',c.id,role!==6,'primary'):'')+'</div></article>').join('')||'<p>Load a batch first.</p>';
-  $('stock').querySelectorAll('.cardbox').forEach((box,i)=>{
-    const a=BiasArt.cards[cards[i].id-1];
-    box.insertAdjacentHTML('afterbegin','<div class="stockPhoto">'+picture(a,'miniPhoto')+'<button data-open-card="'+a.id+'">View card</button></div>');
-  });
-  renderGallery();
+  Collection.renderStock();
+  Gallery.draw();
+  if($('cardDialog').open)showDetail(Number($('cardDialog').dataset.item));
   Shelf.drawExchange();
   $('basebox').hidden=mode!=='base';$('issuebox').hidden=mode!=='base'||!baseAttached||chain.initialized()||!chain.isIssuer();
   $('modeDetails').textContent={local:'A local simulation with six roles. You control the demo. This tab keeps your walkthrough when refreshed.',evm:'The Solidity contract runs on a fresh in-browser Ethereum chain. Each action uses a test signer. Refreshing creates a new session.',base:'Public testnet mode. Wallet confirmations authorize real testnet transactions. Each browser keeps its own wish list.'}[mode];
@@ -101,7 +99,7 @@ async function network(next){
   if(mode==='local'){try{const saved=JSON.parse(sessionStorage.getItem('biasloop.v1'));if(saved){local=saved.local;active=saved.active;wishes=saved.wishes;receipts=saved.receipts;}}catch{}}
   say(names[mode]+' ready.');
 }
-document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{if(location.hash.startsWith('#member/'))Shelf.home();showTab(b.dataset.tab);});
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{goTo(b.dataset.tab);});
 function economics(){
   const fields=[$('swapcost'),$('bookvalue')],values=fields.map(x=>x.valueAsNumber);
   if(values.some(n=>!Number.isFinite(n)||n<0)){ $('savings').textContent='Enter two nonnegative amounts.';return; }
@@ -115,7 +113,7 @@ document.querySelector('.brand').onclick=e=>{e.preventDefault();Shelf.home();sho
 setupGallery();
 Shelf.init();
 $('stock').onclick=e=>{const b=e.target.closest('[data-open-card]');if(b)openCard(Number(b.dataset.openCard));};
-for(const id of ['role','stockRole','galleryRole']) $(id).onchange=e=>{role=Number(e.target.value);render();};
+for(const id of ['role','stockRole','galleryRole','browseRole']) $(id).onchange=e=>{role=Number(e.target.value);render();};
 $('rule').onchange=()=>render();
 $('wish').onchange=e=>{if(role<0||role>5)return;wishes[role]=Number(e.target.value);render();save();say('Preference saved. Existing signed offers retain their exact terms until withdrawn or expired.');};
 document.querySelector('main').addEventListener('click',e=>{

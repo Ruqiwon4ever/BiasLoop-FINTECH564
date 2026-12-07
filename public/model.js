@@ -9,15 +9,16 @@
     return {cards:aliases.map((_,i)=>({id:i+1,owner:i,rev:1,status:1})), approvals:{}, log:[]};
   }
   // A ring is ordered by who wants the next card. Search every disjoint combination.
-  function matches(cards, wishes, maxSize=3) {
+  function matches(cards, wishes, maxSize=3, offers={}) {
     const candidates = [];
-    const usable = cards.filter(c=>c.status===1);
+    const usable = cards.filter(c=>c.status===1 && (offers[c.owner]==null || offers[c.owner]===c.id));
+    const wants=(owner,id)=>Array.isArray(wishes[owner])?wishes[owner].includes(id-1):wishes[owner]===id-1;
     function walk(ring) {
       const first=ring[0], last=ring.at(-1);
-      if(ring.length>1 && wishes[last.owner]===first.id-1) candidates.push(ring.map(c=>c.id));
+      if(ring.length>1 && wants(last.owner,first.id)) candidates.push(ring.map(c=>c.id));
       if(ring.length===maxSize) return;
       for(const next of usable) {
-        if(next.id<=first.id || ring.some(c=>c.owner===next.owner) || wishes[last.owner]!==next.id-1) continue;
+        if(next.id<=first.id || ring.some(c=>c.owner===next.owner) || !wants(last.owner,next.id)) continue;
         walk([...ring,next]);
       }
     }

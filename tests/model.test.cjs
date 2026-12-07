@@ -37,3 +37,12 @@ test('alternative wishlist and pair settlement update the same inventory',()=>{
   const s=doIt(doIt(doIt(base,'consent',0,p2),'consent',1,p2),'settle',0,p2);
   assert.deepEqual(s.cards.slice(0,2).map(x=>x.owner),[1,0]);assert.throws(()=>doIt(s,'claim',0,1));
 });
+
+test('selecting one copy limits offers and still matches the exact wanted edition',()=>{
+  const cards=[...base.cards,{id:8,owner:0,status:1,rev:1}];
+  const wants=[[1],[0,7],[],[],[],[]];
+  assert.deepEqual(m.matches(cards,wants,2,{0:8}).rings,[[2,8]]);
+  assert.deepEqual(m.matches(cards,wants,2,{0:1}).rings,[[1,2]]);
+  const locked=cards.map(c=>c.id===8?{...c,status:2}:c);
+  assert.equal(m.matches(locked,wants,2,{0:8}).count,0);
+});

@@ -7,26 +7,27 @@ const Shelf = (() => {
   let shelves = {};
   try { shelves = JSON.parse(localStorage.getItem('biasloop.binders.v1')) || {}; } catch {}
   function memberKey(group, member) { return group.slug + '/' + member.slug; }
-  function locationMember() { return members.get(location.hash.replace(/^#member\//, '')); }
+  function locationMember() { return members.get(location.hash.split('?')[0].replace(/^#member\//, '')); }
   function route() {
-    const m = locationMember();
-    if (m) {
-      showTab('catalog'); chosenGroup = m.group.slug;
-      $('directory').hidden = true; $('demodesk').hidden = true; $('memberProfile').hidden = false;
-      $('cover').hidden = true;
-      drawProfile(m); $('memberProfile').focus({preventScroll:true});
-      $('workspace').scrollIntoView({block:'start'});
-    } else {
-      $('directory').hidden = false; $('demodesk').hidden = false; $('memberProfile').hidden = true;
-      if (!$('catalog').hidden) $('cover').hidden = false;
-      drawDirectory();
-    }
+    const hash=location.hash.split('?')[0], m=locationMember();
+    const tabs={exchange:'exchange',claims:'inventory',inventory:'inventory',network:'network',economics:'economics'};
+    const tab=tabs[hash.slice(1)];
+    if(tab){if($('albumDialog').open)$('albumDialog').close();showTab(tab);return;}
+    if(!hash && q.has('contract')){showTab('network');return;}
+    showTab('catalog');
+    const directory=hash==='#members';
+    $('directory').hidden=!directory;$('memberProfile').hidden=!m;$('collectionDesk').hidden=directory||!!m;$('demodesk').hidden=true;
+    $('browseLink').classList.toggle('active',!directory&&!m);$('membersLink').classList.toggle('active',directory||!!m);
+    $('cover').hidden=directory||!!m||location.hash.includes('?');
+    if(m){chosenGroup=m.group.slug;drawProfile(m);}else if(directory)drawDirectory();else Gallery.draw();
+    const item=new URLSearchParams(location.hash.split('?')[1]||'').get('card');
+    if(item&&references.has(item))openRef(item);
+    else if($('albumDialog').open)$('albumDialog').close();
   }
-  function home() {
-    if (location.hash.startsWith('#member/')) history.pushState(null,'','#catalog');
-    route();
+  function home(){if(location.hash!=='#catalog')location.hash='catalog';route();}
+  function referenceFor(id) {
+    const copy=cards.find(c=>c.id===id);return copy?.refId?references.get(copy.refId):claimByName.get(normalize(M.members[id-1]));
   }
-  function referenceFor(id) { return claimByName.get(normalize(M.members[id - 1])); }
   function img(url, alt, eager=false) {
     return '<img loading="'+(eager?'eager':'lazy')+'" decoding="async" referrerpolicy="no-referrer" src="'+esc(url.local)+'" data-original="'+esc(url.remote)+'" alt="'+esc(alt)+'">';
   }
@@ -47,7 +48,8 @@ const Shelf = (() => {
   }
   function drawProfile(m) {
     const albums=[...new Set(m.cards.map(c=>c.album))];
-    $('memberProfile').innerHTML='<a class="backdir" href="#catalog">← '+esc(m.group.name)+' members</a><div class="artist-heading"><div class="artist-avatar">'+img(asset(m),m.name,true)+'</div><div><p class="eyebrow">'+esc(m.group.name)+(m.number?' / '+readableNumber(m):'')+'</p><h2>'+esc(m.name)+'</h2><p>'+esc(m.korean)+' · '+m.cards.length+' catalog items</p><a href="'+esc(m.profile)+'" target="_blank" rel="noreferrer">Member source ↗</a></div></div>'+
+    $('memberProfile').innerHTML='<a class="backdir" href="#members">← '+esc(m.group.name)+' members</a><div class="artist-heading"><div class="artist-avatar">'+img(asset(m),m.name,true)+'</div><div><p class="eyebrow">'+esc(m.group.name)+(m.number?' / '+readableNumber(m):'')+'</p><h2>'+esc(m.name)+'</h2><p>'+esc(m.korean)+' · '+m.cards.length+' catalog items</p><a href="'+esc(m.profile)+'" target="_blank" rel="noreferrer">Member source ↗</a></div></div>'+
+    '<a class="profile-browse" href="#catalog?group='+encodeURIComponent(m.group.slug)+'&member='+encodeURIComponent(m.slug)+'">Filter and save '+esc(m.name)+' cards →</a>'+
     albums.map(album=>'<section class="release-block"><h3>'+esc(album)+'</h3><div class="release-grid">'+m.cards.filter(c=>c.album===album).map(c=>'<button class="release-card" data-ref="'+c.id+'"><span class="release-front">'+front(m,c)+'</span><strong>'+esc(c.kind)+'</strong><small>'+esc(c.variant)+'</small></button>').join('')+'</div></section>').join('');
   }
   function binder() {
@@ -58,10 +60,15 @@ const Shelf = (() => {
   function openRef(id){
     const ref=references.get(id);if(!ref)return;
     currentCard=id;
+    if(!$('catalog').hidden){
+      const [path,query]=location.hash.split('?'),params=new URLSearchParams(query||'');
+      if(params.get('card')!==id){params.set('card',id);history.pushState(null,'',(path||'#catalog')+'?'+params.toString());}
+    }
     const {m,c}=ref, collector=role>=0&&role<6;
-    const issued=Array.from(claimByName.values()).find(x=>x.claim&&x.c.id===id);
+    const issuedClaim=cards.find(x=>referenceFor(x.id)?.c.id===id);
+    const issued=issuedClaim?{claim:issuedClaim.id}:null;
     const bucket=collector?binder():{own:[],want:[]};
-    $('albumContent').innerHTML='<div class="detail"><figure class="front album-front">'+front(m,c,true)+'</figure><div class="detailtext"><p class="eyebrow">'+esc(m.group.name)+' / '+esc(m.name)+'</p><h2 id="albumName">'+esc(c.album)+'</h2><p>'+esc(c.kind)+'</p><p>'+esc(c.variant)+'</p><a href="'+esc(c.source)+'" target="_blank" rel="noreferrer">View catalog record ↗</a>'+
+    $('albumContent').innerHTML='<div class="detail"><figure class="front album-front">'+front(m,c,true)+'</figure><div class="detailtext"><p class="eyebrow">'+esc(m.group.name)+' / '+esc(m.name)+'</p><h2 id="albumName">'+esc(c.album)+'</h2><p>'+esc(c.kind)+'</p><p>'+esc(c.variant)+'</p><a href="'+esc(c.source)+'" target="_blank" rel="noreferrer">'+(c.source.includes('/photocards/')?'Exact edition source ↗':'Member source index ↗')+'</a><p><a href="'+Gallery.albumURL(m,c)+'">Browse this release on BiasLoop →</a></p>'+
       (collector?'<div class="actions"><button data-list="own" aria-pressed="'+bucket.own.includes(id)+'">'+(bucket.own.includes(id)?'Remove from owned list':'Save to owned list')+'</button><button data-list="want" aria-pressed="'+bucket.want.includes(id)+'">'+(bucket.want.includes(id)?'Remove from wanted list':'Save to wanted list')+'</button></div><p class="minor">Saved to '+esc(roles[role])+'’s binder on this device.</p>':'')+
       (issued?'<button class="primary" data-open-issued="'+issued.claim+'">Review exchange claim #'+String(issued.claim).padStart(3,'0')+'</button>':'<p class="minor">Catalog reference. No issued claim in this exchange batch.</p>')+'</div></div>';
     if(!$('albumDialog').open) $('albumDialog').showModal();
@@ -71,21 +78,17 @@ const Shelf = (() => {
     const b=binder(), list=b[kind];
     b[kind]=list.includes(currentCard)?list.filter(id=>id!==currentCard):[...list,currentCard];
     try {localStorage.setItem('biasloop.binders.v1',JSON.stringify(shelves));} catch {}
-    openRef(currentCard);drawExchange();
+    openRef(currentCard);drawExchange();Gallery.draw();
   }
   function compact(id,label){
-    const r=referenceFor(id);
-    if(!r)return '<div class="pair-item"><small>'+esc(label)+'</small><strong>'+esc(M.members[id-1]||'No card')+'</strong></div>';
-    const {m,c}=r,claim=cards.find(x=>x.id===id);
-    return '<button class="pair-item" '+(claim?'data-ex-claim="'+id+'"':'data-ref="'+c.id+'"')+'><span class="pair-img">'+front(m,c)+'</span><span><small>'+esc(label)+'</small><strong>'+esc(m.name)+'</strong><span>'+esc(c.album)+'</span><span class="serial">'+(claim?'Claim #'+String(id).padStart(3,'0'):'Outside this batch')+'</span></span></button>';
+    return Collection.pairCard(referenceFor(id),label,'data-ex-claim="'+id+'"','<span class="serial">Claim #'+String(id).padStart(3,'0')+'</span>');
   }
   function swapLine(c,next,approved) {
     return '<div class="trade-line"><div class="trade-label"><strong>'+esc(M.aliases[c.owner])+'</strong><span class="'+(approved?'ok':'minor')+'">'+(approved?'Approved':'Pending')+'</span></div><div class="trade-pics">'+compact(c.id,'Gives')+'<span aria-hidden="true">→</span>'+compact(next.id,'Receives')+'</div></div>';
   }
   function drawExchange(){
     if(!groups.length)return;
-    const own=cards.find(c=>c.owner===role), wanted=wishes[role];
-    $('visualPair').innerHTML=own&&Number.isInteger(wanted)?'<div class="trade-pics">'+compact(own.id,'My holding · '+M.states[own.status])+'<span aria-hidden="true">→</span>'+compact(wanted+1,'My wanted card')+'</div>':'';
+    Collection.renderPair();
     const b=role>=0&&role<6?binder():{own:[],want:[]};
     $('binderRows').innerHTML=['own','want'].map(k=>'<div><h3>'+(k==='own'?'Owned list':'Wanted list')+'</h3><div class="binder-grid">'+b[k].filter(id=>references.has(id)).map(id=>{const {m,c}=references.get(id);return '<button data-ref="'+id+'">'+front(m,c)+'<strong>'+esc(m.name)+'</strong><small>'+esc(c.album)+'</small></button>';}).join('')+'</div>'+(!b[k].length?'<p class="minor">Save a card from a member’s album page.</p>':'')+'</div>').join('');
   }
@@ -98,9 +101,13 @@ const Shelf = (() => {
       if(ref)openRef(ref.dataset.ref);else if(claim)openCard(+claim.dataset.exClaim);
       else if(issued){$('albumDialog').close();openCard(+issued.dataset.openIssued);}else if(list)toggleList(list.dataset.list);
     });
+    $('albumDialog').addEventListener('close',()=>{
+      const [path,query]=location.hash.split('?'),params=new URLSearchParams(query||'');
+      if(params.has('card')){params.delete('card');history.replaceState(null,'',path+(params.size?'?'+params.toString():''));}
+    });
     $('closeAlbum').onclick=()=>$('albumDialog').close();
     $('albumDialog').onclick=e=>{if(e.target===$('albumDialog'))$('albumDialog').close();};
-    window.addEventListener('hashchange',()=>{if(location.hash==='#catalog')showTab('catalog');route();});
+    window.addEventListener('hashchange',route); Gallery.init(); Collection.init();
     try{
       const response=await fetch('archive-data.json');if(!response.ok)throw Error('Archive not found');
       groups=await response.json();
@@ -112,5 +119,10 @@ const Shelf = (() => {
       route();render();
     }catch{ $('memberGrid').innerHTML='<p class="empty">The member index could not load. Refresh to retry.</p>'; }
   }
-  return {init,home,referenceFor,front,swapLine,drawExchange,openRef};
+  function mark(kind,id,value){
+    if(role<0||role>5||!references.has(id)||!['own','want'].includes(kind))return;
+    const b=binder(),has=b[kind].includes(id),on=value??!has;
+    if(on!==has){b[kind]=on?[...b[kind],id]:b[kind].filter(x=>x!==id);try{localStorage.setItem('biasloop.binders.v1',JSON.stringify(shelves));}catch{}}
+  }
+  return {init,home,referenceFor,front,swapLine,drawExchange,openRef,mark,binder,byId:id=>references.get(id),all:()=>Array.from(references.values()),groups:()=>groups};
 })();
