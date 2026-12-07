@@ -98,3 +98,24 @@ test('the finance view separates a single example, monthly receivables and intak
   await expect(page.locator('#captureExample')).toContainText('Cash collected: $3.00');
   await expect(result.locator('dd')).toHaveText(['$4.00','$0.00','$4.00']);
 });
+
+test('the matching desk aligns its panels and keeps the match controls inside on narrow screens', async ({page}) => {
+  await page.goto('/#exchange');
+  await expect(page.getByText('Browser EVM · bytecode matched', {exact:true})).toBeVisible();
+  const overview = page.locator('#exchange > .compare-lab');
+  const decision = page.locator('#exchange > .your-decision');
+  for (const width of [1280, 768, 390, 320]) {
+    await page.setViewportSize({width, height:900});
+    const [panel, swap, map] = await Promise.all([
+      overview.boundingBox(), decision.boundingBox(), overview.locator('.wish-map').boundingBox()
+    ]);
+    expect(Math.abs(panel.x - swap.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(panel.width - swap.width)).toBeLessThanOrEqual(1);
+    expect(map.width).toBeLessThanOrEqual(Math.min(740, panel.width));
+    for (const button of await overview.getByRole('button', {name:/^Pairs/}).all()) {
+      const box = await button.boundingBox();
+      expect(box.x).toBeGreaterThanOrEqual(panel.x);
+      expect(box.x + box.width).toBeLessThanOrEqual(panel.x + panel.width + 1);
+    }
+  }
+});
