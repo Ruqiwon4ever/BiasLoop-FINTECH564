@@ -103,7 +103,7 @@ const Exchange=(()=>{
     let lab;
     try{
       lab=await BiasChain.prepare('evm');
-      const start=await lab.snapshot(),p=M.proposal(start,[1,2,3],M.now(),lab.cutoff());
+      const start=await lab.snapshot(),planFor=(stock,ids)=>M.proposal(stock,ids,lab.proposalTime(M.now()),lab.cutoff()),p=planFor(start,[1,2,3]);
       const approve=async(plan,people)=>{for(const i of people)await lab.send('consent',i,plan);};
       let trial=p,actor=0,expected='',explanation='';
       if(kind==='withdraw'){
@@ -111,10 +111,10 @@ const Exchange=(()=>{
         explanation='Cam withdrew before settlement. All cards remain available. Other participants can seek a fresh proposal. Normal withdrawal leaves delivery rights intact.';
       }else if(kind==='lock'){
         await approve(p,[0,1,2]);await lab.send('settle',0,p);
-        trial=M.proposal(await lab.snapshot(),[1,2,3],M.now(),lab.cutoff());await approve(trial,[0,1,2]);
+        trial=planFor(await lab.snapshot(),[1,2,3]);await approve(trial,[0,1,2]);
         await lab.send('claim',2,1);expected='CLAIM_LOCKED_FOR_SHIPPING';explanation='Cam received #001 in a completed loop, then locked it for shipping. A second swap cannot move it.';
       }else if(kind==='conflict'){
-        trial=M.proposal(start,[1,3,2],M.now(),lab.cutoff());await approve(p,[0,1,2]);await approve(trial,[0,1,2]);await lab.send('settle',0,p);
+        trial=planFor(start,[1,3,2]);await approve(p,[0,1,2]);await approve(trial,[0,1,2]);await lab.send('settle',0,p);
         expected='STALE_REVISION';explanation='Both distinct proposals had all three consents at revision 1. The first settled. The second still refers to the old revisions.';
       }else if(kind==='organizer'){
         actor=6;expected='UNAUTHORIZED_NO_OWNER_SIGNATURE';explanation='The issuer submitted the settlement with zero owner approvals. The issuer has no special ownership override.';

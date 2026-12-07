@@ -2,7 +2,7 @@
 const Batch=(()=>{
   const cutoff=()=>mode==='local'?local.cutoff:chain?.cutoff()||0;
   const closed=()=>Boolean(cutoff() && M.now()>=cutoff());
-  const propose=ids=>M.proposal(cards,ids,M.now(),cutoff()||Infinity);
+  const propose=ids=>M.proposal(cards,ids,mode==='local'?M.now():chain.proposalTime(M.now()),cutoff()||Infinity);
   const verified=()=>mode!=='local' && Boolean(chain?.loaded());
   const scope=()=>mode==='local'?'Local simulation':mode==='evm'?'Browser EVM':'Base Sepolia';
   function copies(id){return cards.filter(item=>Shelf.referenceFor(item.id)?.c.id===id);}

@@ -9,9 +9,14 @@ test('browser approvals stay off-chain until one relay settles the displayed loo
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../public/chain.js'),'utf8'),context);
   const lab=await vm.runInContext("BiasChain.prepare('evm')",context);
   try{
-    const proposal={ids:[1,2,3],versions:[1,1,1],deadline:Math.floor(Date.now()/1000)+3600};
     const height=async()=>Number(await lab.raw.request({method:'eth_blockNumber',params:[]}));
     const firstBlock=await height(),before=await lab.snapshot();
+    const head=await lab.raw.request({method:'eth_getBlockByNumber',params:['latest',false]});
+    const blockTime=Number(BigInt(head.timestamp));
+    const idleTabTime=blockTime+15*60;
+    const model=require('../public/model.js');
+    const proposal=model.proposal(before,[1,2,3],lab.proposalTime(idleTabTime),lab.cutoff());
+    assert.ok(proposal.deadline<=blockTime+86400);
     await lab.collectSignature(proposal,0);
     await assert.rejects(lab.signedSettlement(proposal,true),/Waiting/);
     await lab.collectSignature(proposal,1);

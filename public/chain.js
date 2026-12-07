@@ -25,6 +25,10 @@
     let contract, origin=[], issuer, cutoff=0, ids=[], legacy=false, loadedAddress='';
     const startup=[];
     const packets=new Map();
+    let latestBlockTime=0;
+    function proposalTime(wallTime){
+      return Math.min(wallTime,latestBlockTime);
+    }
     const packetKey=p=>JSON.stringify([p.ids,p.versions,p.deadline]);
     const signedHolders=p=>[...(packets.get(packetKey(p))?.keys()||[])];
     async function collectSignature(p,role){
@@ -95,6 +99,8 @@
     const index=a=>origin.findIndex(x=>x.toLowerCase()===a.toLowerCase());
     async function snapshot(){
       if(!contract || !origin.length) return [];
+      const head=await raw.request({method:'eth_getBlockByNumber',params:['latest',false]});
+      latestBlockTime=Number(BigInt(head.timestamp));
       return Promise.all(Array.from({length:origin.length},async(_,i)=>{
         const id=i+1, [owner,rev,status]=await Promise.all([contract.ownerOf(id),contract.revision(id),contract.status(id)]);
         return {id,refId:ids[i]||null,owner:index(owner),rev:Number(rev),status:Number(status)};
@@ -127,7 +133,7 @@
     async function checkSettlement(proposal){
       await contract.settle.staticCall(proposal.ids,proposal.versions,proposal.deadline);
     }
-    return {deploy,attach,open,snapshot,approveList,send,checkSettlement,collectSignature,signedHolders,signedSettlement,finalizedLock,who,raw,mode,startup,
+    return {deploy,attach,open,snapshot,proposalTime,approveList,send,checkSettlement,collectSignature,signedHolders,signedSettlement,finalizedLock,who,raw,mode,startup,
       ownerAddress:i=>origin[i]||null,loaded:()=>loadedAddress,cutoff:()=>cutoff,legacy:()=>legacy,size:()=>origin.length,
       holder:()=>index(who),isIssuer:()=>issuer?.toLowerCase()===who.toLowerCase(),
       address:async()=>contract?contract.getAddress():'',initialized:()=>origin.length>0};
